@@ -160,6 +160,18 @@ button { cursor: pointer; }
 .why .pro li { border-color: rgba(143, 227, 255, .6); color: var(--ice); }
 .why .con li { border-color: rgba(255, 155, 176, .45); color: #f2c2cf; }
 .why .neu li { color: var(--muted); }
+.why .prof li.pro { border-color: rgba(143, 227, 255, .6); color: var(--ice); }
+.why .prof li.con { border-color: rgba(255, 155, 176, .45); color: #f2c2cf; }
+
+/* ---------- профиль ---------- */
+.prof-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.prof-grid .panel { display: flex; flex-direction: column; gap: 16px; }
+.prof-grid .panel h3 { margin: 0; }
+.prof-grid .wide { grid-column: 1 / -1; }
+.prof-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.nums .field input { width: 100%; min-width: 0; }
+#figHint .btn { margin-left: 4px; padding: 3px 11px; font-size: 12px; }
 .res-actions { display: flex; gap: 8px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: rgba(10, 28, 66, .95); border: 1px solid var(--sky); padding: 10px 20px; border-radius: 999px; z-index: 60; font-size: 14px; box-shadow: 0 0 20px rgba(95, 168, 255, .4); }
 /* ---------- планшет и телефон ---------- */
@@ -178,7 +190,8 @@ button { cursor: pointer; }
   .code-grid > *, .check-grid > *, .editor > * { min-width: 0; }
   #addBtn { flex: 1 1 100%; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-  .code-grid, .check-grid { grid-template-columns: 1fr; }
+  .code-grid, .check-grid, .prof-grid { grid-template-columns: 1fr; }
+  .prof-grid > * { min-width: 0; }
   .photo-row { grid-template-columns: 1fr; }
   .drop { max-width: 260px; }
   .result { position: static; }

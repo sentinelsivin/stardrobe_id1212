@@ -167,6 +167,18 @@ button { cursor: pointer; }
 .why .pro li { border-color: rgba(143, 227, 255, .6); color: var(--ice); }
 .why .con li { border-color: rgba(255, 155, 176, .45); color: #f2c2cf; }
 .why .neu li { color: var(--muted); }
+.why .prof li.pro { border-color: rgba(143, 227, 255, .6); color: var(--ice); }
+.why .prof li.con { border-color: rgba(255, 155, 176, .45); color: #f2c2cf; }
+
+/* ---------- профиль ---------- */
+.prof-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.prof-grid .panel { display: flex; flex-direction: column; gap: 16px; }
+.prof-grid .panel h3 { margin: 0; }
+.prof-grid .wide { grid-column: 1 / -1; }
+.prof-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.nums .field input { width: 100%; min-width: 0; }
+#figHint .btn { margin-left: 4px; padding: 3px 11px; font-size: 12px; }
 .res-actions { display: flex; gap: 8px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: rgba(10, 28, 66, .95); border: 1px solid var(--sky); padding: 10px 20px; border-radius: 999px; z-index: 60; font-size: 14px; box-shadow: 0 0 20px rgba(95, 168, 255, .4); }
 /* ---------- планшет и телефон ---------- */
@@ -185,7 +197,8 @@ button { cursor: pointer; }
   .code-grid > *, .check-grid > *, .editor > * { min-width: 0; }
   #addBtn { flex: 1 1 100%; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-  .code-grid, .check-grid { grid-template-columns: 1fr; }
+  .code-grid, .check-grid, .prof-grid { grid-template-columns: 1fr; }
+  .prof-grid > * { min-width: 0; }
   .photo-row { grid-template-columns: 1fr; }
   .drop { max-width: 260px; }
   .result { position: static; }
@@ -257,6 +270,7 @@ button { cursor: pointer; }
         <button data-tab="col" class="on">Коллекция</button>
         <button data-tab="code">Мой код</button>
         <button data-tab="check">Проверка</button>
+        <button data-tab="prof">Профиль</button>
       </div>
     </div>
   </header>
@@ -288,6 +302,11 @@ button { cursor: pointer; }
       <div class="panel"><div class="editor" id="checkEditor"></div></div>
       <div class="panel result" id="checkResult"></div>
     </div>
+  </section>
+
+  <section id="tab-prof" hidden>
+    <div class="toolbar"><div class="readout">профиль хранится только в этом браузере · его учитывает «Проверка»</div></div>
+    <div id="profOut"></div>
   </section>
 </div>
 
@@ -765,7 +784,7 @@ function cleanTags(st) {
 let tab = 'col', fCat = '', fVer = '', cCat = '';
 document.getElementById('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
-  ['col','code','check'].forEach(t => document.getElementById('tab-' + t).hidden = t !== tab);
+  ['col','code','check','prof'].forEach(t => document.getElementById('tab-' + t).hidden = t !== tab);
   renderAll(); };
 function catSeg(el, cur, cb) {
   el.innerHTML = [['', 'Всё'], ...CATS].map(([k, n]) => `<button data-v="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('');
@@ -858,6 +877,169 @@ function renderCode() {
   if (window.renderConstellation && yes.length) window.renderConstellation(document.getElementById('constel'), S, yes, no);
 }
 
+/* ---------- профиль ---------- */
+const PROFILE_KEY = 'moy-kod-veshchey:profile';
+const blankProfile = () => ({ nums: {}, sizes: {}, figure: '', undertone: '', season: '', fit: '', rise: '', length: '', heel: '', taboo: {} });
+let PROFILE = blankProfile();
+function loadProfile() { try { const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); if (p) PROFILE = { ...blankProfile(), ...p }; } catch {} }
+function saveProfile() { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(PROFILE)); } catch {} }
+const NUMS = [['height', 'Рост, см', '165'], ['weight', 'Вес, кг', 'по желанию'], ['chest', 'Грудь, см', '88'], ['waist', 'Талия, см', '68'], ['hips', 'Бёдра, см', '94'], ['foot', 'Стопа, см', '24']];
+const SIZE_INT = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
+const SIZE_TXT = [['ru', 'Размер RU', '44'], ['jeans', 'Джинсы W/L', '27/32'], ['shoe', 'Обувь EU', '38']];
+const FIGURES = [['hourglass', 'песочные часы', 'плечи и бёдра примерно равны, талия заметно уже'], ['pear', 'груша', 'бёдра шире плеч'], ['rect', 'прямоугольник', 'плечи, талия и бёдра почти на одной линии'], ['apple', 'яблоко', 'объём в области талии и живота, стройные ноги'], ['invtri', 'перевёрнутый треугольник', 'плечи шире бёдер']];
+const FIG_FORM = {
+  hourglass: { good: ['облегающая', 'струящаяся', 'плавная'], bad: ['объёмная', 'массивная'] },
+  pear:      { good: ['струящаяся', 'плавная'], bad: [] },
+  rect:      { good: ['асимметричная', 'объёмная', 'геометричная'], bad: [] },
+  apple:     { good: ['струящаяся', 'плавная', 'строгая'], bad: ['облегающая'] },
+  invtri:    { good: ['струящаяся', 'плавная', 'тонкая'], bad: ['объёмная', 'массивная'] },
+};
+const UNDERTONES = [['warm', 'тёплый'], ['cold', 'холодный'], ['neutral', 'нейтральный']];
+const SEASONS = [['spring', 'весна', 'тёплый подтон, светлые и чистые цвета'], ['summer', 'лето', 'холодный подтон, светлые приглушённые цвета'], ['autumn', 'осень', 'тёплый подтон, глубокие приглушённые цвета'], ['winter', 'зима', 'холодный подтон, контрастные: яркие, тёмные, белый']];
+const SEASON = {
+  spring: { temp: 'тёплый', good: ['светлый', 'яркий', 'умеренный'], bad: ['тёмный', 'приглушённый'] },
+  summer: { temp: 'холодный', good: ['светлый', 'средний', 'приглушённый'], bad: ['яркий', 'тёмный'] },
+  autumn: { temp: 'тёплый', good: ['средний', 'тёмный', 'приглушённый', 'умеренный'], bad: ['светлый'] },
+  winter: { temp: 'холодный', good: ['яркий', 'тёмный', 'светлый'], bad: ['приглушённый'] },
+};
+const FITS = [['tight', 'в облипку'], ['fitted', 'по фигуре'], ['loose', 'свободно'], ['oversize', 'оверсайз']];
+const FIT_FORM = { tight: { good: ['облегающая'], bad: ['объёмная'] }, fitted: { good: [], bad: [] }, loose: { good: ['струящаяся', 'объёмная'], bad: ['облегающая'] }, oversize: { good: ['объёмная'], bad: ['облегающая'] } };
+const RISES = ['низкая', 'средняя', 'высокая'], LENGTHS = ['укороченные', 'до щиколотки', 'в пол'], HEELS = ['без каблука', 'до 3 см', 'до 5 см', 'до 8 см', 'любой'];
+const COLOR_NAMES = ['чёрный', 'белый', 'серый', 'бежевый', 'коричневый', 'розовый', 'бордовый', 'красный', 'оранжевый', 'жёлтый', 'оливковый', 'зелёный', 'бирюзовый', 'голубой', 'синий', 'тёмно-синий', 'фиолетовый'];
+const TABOO = [['color', 'Цвета', COLOR_NAMES], ['mat', 'Материалы', GROUPS.mat.opts], ['tex', 'Фактуры', GROUPS.tex.opts], ['form', 'Формы', GROUPS.form.opts], ['det', 'Детали', GROUPS.det.opts], ['notes', 'Ноты ароматов', GROUPS.notes.opts]];
+const nameOf = (list, v) => (list.find(x => x[0] === v) || [])[1] || '';
+const num = v => { const n = parseFloat(String(v || '').replace(',', '.')); return n > 0 ? n : 0; };
+
+function guessFigure(n) {
+  const c = num(n.chest), w = num(n.waist), h = num(n.hips);
+  if (!c || !w || !h) return '';
+  const r = w / Math.max(c, h);
+  if (r >= .92) return 'apple';
+  if (h - c >= 6) return 'pear';
+  if (c - h >= 6) return 'invtri';
+  if (r <= .78) return 'hourglass';
+  return 'rect';
+}
+
+let profTabooOpen = null;
+function renderProfile() {
+  const P = PROFILE, el = document.getElementById('profOut');
+  const one = (key, opts, cur) => `<div class="chips" data-one="${key}">${opts.map(o => { const [v, n, d] = Array.isArray(o) ? o : [o, o]; return `<button data-v="${esc(v)}" class="${cur === v ? 'on' : ''}"${d ? ` title="${esc(d)}"` : ''}>${esc(n)}</button>`; }).join('')}</div>`;
+  const desc = (list, v) => (list.find(x => x[0] === v) || [])[2];
+  const tabooOpts = (g, base) => [...new Set([...base, ...(P.taboo[g] || [])])];
+  el.innerHTML = `<div class="prof-grid">
+    <div class="panel"><h3>${sym('star', 18)} Параметры</h3>
+      <div class="nums">${NUMS.map(([k, l, ph]) => `<label class="field"><span class="label">${l}</span><input data-num="${k}" inputmode="decimal" value="${esc(P.nums[k])}" placeholder="${ph}"></label>`).join('')}</div>
+      <div class="hint">Обхваты меряй сантиметром по самым широким местам, талию — по самому узкому. Стопа: от пятки до большого пальца стоя.</div>
+    </div>
+    <div class="panel"><h3>${sym('sparkle', 16)} Размеры</h3>
+      <div class="field"><span class="label">Верх</span>${one('sizes.top', SIZE_INT, P.sizes.top)}</div>
+      <div class="field"><span class="label">Низ</span>${one('sizes.bottom', SIZE_INT, P.sizes.bottom)}</div>
+      <div class="nums">${SIZE_TXT.map(([k, l, ph]) => `<label class="field"><span class="label">${l}</span><input data-size="${k}" value="${esc(P.sizes[k])}" placeholder="${ph}"></label>`).join('')}</div>
+    </div>
+    <div class="panel"><h3>${sym('moon', 16)} Фигура</h3>
+      ${one('figure', FIGURES, P.figure)}
+      <div class="hint" id="figHint"></div>
+    </div>
+    <div class="panel"><h3>${sym('heart', 16)} Цветотип</h3>
+      <div class="field"><span class="label">Подтон кожи</span>${one('undertone', UNDERTONES, P.undertone)}
+        <div class="hint">Вены на запястье зеленоватые и больше идёт золото — тёплый. Синеватые и больше идёт серебро — холодный. Не разобрать — нейтральный.</div></div>
+      <div class="field"><span class="label">Сезон</span>${one('season', SEASONS, P.season)}
+        <div class="hint">${P.season ? esc(desc(SEASONS, P.season)) : 'Если знаешь свой сезон. Не знаешь — хватит подтона.'}</div></div>
+    </div>
+    <div class="panel wide"><h3>${sym('cloud', 18)} Как носишь</h3>
+      <div class="prof-row">
+        <div class="field"><span class="label">Посадка по фигуре</span>${one('fit', FITS, P.fit)}</div>
+        <div class="field"><span class="label">Талия брюк</span>${one('rise', RISES, P.rise)}</div>
+        <div class="field"><span class="label">Длина брюк</span>${one('length', LENGTHS, P.length)}</div>
+        <div class="field"><span class="label">Каблук</span>${one('heel', HEELS, P.heel)}</div>
+      </div>
+    </div>
+    <div class="panel wide not"><h3>${sym('cloud', 18)} Не ношу</h3>
+      <div class="hint" style="margin-top:-8px">Что тебе точно не подходит: колется, не переносишь, не любишь. «Проверка» сразу скажет, если вещь с этим.</div>
+      ${TABOO.map(([g, l, base]) => { const sel = P.taboo[g] || []; const open = profTabooOpen === g;
+        return `<div class="field"><span class="label">${l}${sel.length ? ` · ${sel.length}` : ''}</span>
+          <div class="chips" data-tg="${g}">${(open ? tabooOpts(g, base) : sel).map(o => `<button data-v="${esc(o)}" class="${sel.includes(o) ? 'on' : ''}">${esc(o)}</button>`).join('')}${open ? `<button class="add-tag" data-add="1">+ своё</button><button class="add-tag" data-close="1">готово</button>` : `<button class="add-tag" data-open="1">${sel.length ? 'изменить' : '+ выбрать'}</button>`}</div></div>`; }).join('')}
+    </div>
+  </div>`;
+  updateFigHint();
+  el.querySelectorAll('[data-num]').forEach(i => i.oninput = () => { P.nums[i.dataset.num] = i.value.trim(); saveProfile(); updateFigHint(); });
+  el.querySelectorAll('[data-size]').forEach(i => i.oninput = () => { P.sizes[i.dataset.size] = i.value.trim(); saveProfile(); });
+  el.querySelectorAll('[data-one]').forEach(ch => ch.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const path = ch.dataset.one.split('.'), obj = path.length > 1 ? P[path[0]] : P, k = path[path.length - 1];
+    obj[k] = obj[k] === b.dataset.v ? '' : b.dataset.v; saveProfile(); renderProfile();
+  });
+  el.querySelectorAll('[data-tg]').forEach(ch => ch.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const g = ch.dataset.tg;
+    if (b.dataset.open) { profTabooOpen = g; renderProfile(); return; }
+    if (b.dataset.close) { profTabooOpen = null; renderProfile(); return; }
+    if (b.dataset.add) {
+      const inp = document.createElement('input'); inp.className = 'tag-input'; inp.placeholder = 'своё слово'; b.replaceWith(inp); inp.focus();
+      const done = () => { const v = inp.value.trim().toLowerCase(); if (v) { const a = (P.taboo[g] ||= []); if (!a.includes(v)) a.push(v); saveProfile(); } renderProfile(); };
+      inp.onkeydown = ev => { if (ev.key === 'Enter') done(); if (ev.key === 'Escape') renderProfile(); };
+      inp.onblur = done; return;
+    }
+    const v = b.dataset.v, a = (P.taboo[g] ||= []);
+    a.includes(v) ? a.splice(a.indexOf(v), 1) : a.push(v);
+    if (!a.length) delete P.taboo[g];
+    saveProfile(); renderProfile();
+  });
+}
+function updateFigHint() {
+  const h = document.getElementById('figHint'); if (!h) return;
+  const g = guessFigure(PROFILE.nums), cur = PROFILE.figure;
+  const d = cur ? (FIGURES.find(f => f[0] === cur) || [])[2] : '';
+  h.innerHTML = [d ? esc(d[0].toUpperCase() + d.slice(1)) + '.' : '',
+    g && g !== cur ? `По обхватам похоже на «${nameOf(FIGURES, g)}». <button class="btn small" id="figApply">выбрать</button>` : '',
+    !g && !cur ? 'Выбери сама или впиши грудь, талию и бёдра — подскажу примерно.' : ''].filter(Boolean).join(' ');
+  const b = document.getElementById('figApply'); if (b) b.onclick = () => { PROFILE.figure = g; saveProfile(); renderProfile(); };
+}
+
+// что профиль говорит о вещи из «Проверки»
+function profileNotes(st) {
+  const P = PROFILE, out = [], tg = cleanTags(st), tags = new Set(itemTags({ colors: st.colors, tags: tg }));
+  let taboo = 0, adj = 0;
+  Object.entries(P.taboo || {}).forEach(([g, arr]) => arr.forEach(v => { if (tags.has(`${g}:${v}`)) { taboo++; out.push(['con', `${v} — в «не ношу»`]); } }));
+  if (st.cat === 'clothes') {
+    const sea = SEASON[P.season], c0 = st.colors[0];
+    if (c0) {
+      const t = colorTraits(c0);
+      const want = P.undertone === 'warm' ? 'тёплый' : P.undertone === 'cold' ? 'холодный' : P.undertone === 'neutral' ? null : sea?.temp;
+      if (want && t.temp !== 'нейтральный') {
+        if (t.temp === want) { adj += 4; out.push(['pro', `${t.color}: ${t.temp} оттенок, под твой подтон`]); }
+        else { adj -= 4; out.push(['con', `${t.color}: ${t.temp} оттенок, а подтон у тебя ${want}`]); }
+      }
+      if (sea) {
+        const n = nameOf(SEASONS, P.season), q = [t.light, t.sat].filter(Boolean);
+        const bad = q.filter(x => sea.bad.includes(x)), good = q.filter(x => sea.good.includes(x));
+        if (bad.length) { adj -= 3; out.push(['con', `${bad.join(', ')} — не лучшее для «${n}»`]); }
+        else if (good.length) { adj += 3; out.push(['pro', `${good.join(', ')} — подходит «${n}»`]); }
+      }
+    }
+    const form = tg.form || [], fit = FIT_FORM[P.fit], fig = FIG_FORM[P.figure];
+    if (fit) form.forEach(f => {
+      if (fit.good.includes(f)) { adj += 3; out.push(['pro', `${f} — как ты любишь носить`]); }
+      if (fit.bad.includes(f)) { adj -= 3; out.push(['con', `${f}, а ты носишь ${nameOf(FITS, P.fit)}`]); }
+    });
+    if (fig) form.forEach(f => {
+      if (fig.good.includes(f)) { adj += 3; out.push(['pro', `${f} — хорошо для фигуры «${nameOf(FIGURES, P.figure)}»`]); }
+      if (fig.bad.includes(f)) { adj -= 3; out.push(['con', `${f} — для «${nameOf(FIGURES, P.figure)}» осторожно`]); }
+    });
+  }
+  return { out, taboo, adj: Math.max(-12, Math.min(12, adj)) };
+}
+function sizesLine() {
+  const s = PROFILE.sizes, P = PROFILE;
+  return [s.top && 'верх ' + s.top, s.bottom && 'низ ' + s.bottom, s.ru && 'RU ' + s.ru, s.jeans && 'джинсы ' + s.jeans, s.shoe && 'обувь ' + s.shoe,
+    P.rise && 'талия ' + P.rise, P.length && 'брюки ' + P.length, P.heel && 'каблук ' + P.heel].filter(Boolean).map(esc).join(' · ');
+}
+function profileBlock(pn, cat) {
+  const sl = cat === 'clothes' ? sizesLine() : '';
+  return (pn.out.length ? `<div class="prof"><div class="label">По твоему профилю</div><ul>${pn.out.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join('')}</ul></div>` : '')
+    + (sl ? `<div class="prof"><div class="label">Твои размеры</div><div class="hint">${sl}</div></div>` : '');
+}
+
 /* ---------- проверка ---------- */
 let checkState = blank(); checkState.verdict = null;
 let checkEditorInited = false;
@@ -878,8 +1060,11 @@ function renderVerdict() {
     if (!c) { neu.push(val(t)); return; }
     sum += c.w; n++;
     if (c.w >= .1) pro.push(val(t)); else if (c.w <= -.1) con.push(val(t)); else neu.push(val(t)); });
-  if (!n) { el.innerHTML = `<div class="empty">${sym('cloud', 36)}<b>Что-то новое</b><div>Таких признаков ещё нет в твоей коллекции, сравнить не с чем.</div></div>`; return; }
-  const score = Math.max(0, Math.min(100, Math.round(50 + 50 * (sum / n) * 1.6)));
+  const pn = profileNotes(checkState);
+  if (!n) { el.innerHTML = `<div class="empty">${sym('cloud', 36)}<b>Что-то новое</b><div>Таких признаков ещё нет в твоей коллекции, сравнить не с чем.</div></div><div class="why">${profileBlock(pn, checkState.cat)}</div>`; return; }
+  let score = Math.round(50 + 50 * (sum / n) * 1.6) + pn.adj;
+  if (pn.taboo) score = Math.min(score, 35);
+  score = Math.max(0, Math.min(100, score));
   const [cls, word] = score >= 65 ? ['ok', 'Моё'] : score >= 42 ? ['mid', 'Частично моё'] : ['no', 'Не моё'];
   const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
   el.innerHTML = `<div class="label" style="justify-content:center">${sym('sparkle', 10)} совпадение с твоим кодом</div>
@@ -888,8 +1073,9 @@ function renderVerdict() {
       ${pro.length ? `<div class="pro"><div class="label">Совпадает с твоим</div><ul>${li(pro)}</ul></div>` : ''}
       ${con.length ? `<div class="con"><div class="label">Похоже на «не твоё»</div><ul>${li(con)}</ul></div>` : ''}
       ${neu.length ? `<div class="neu"><div class="label">Нейтрально или ещё не встречалось</div><ul>${li(neu)}</ul></div>` : ''}
+      ${profileBlock(pn, checkState.cat)}
     </div>
-    <div class="readout" style="margin-top:14px">сравнение с ${pool.length >= 3 ? 'категорией «' + CAT_NAME[checkState.cat] + '»' : 'всей коллекцией'}</div>
+    <div class="readout" style="margin-top:14px">сравнение с ${pool.length >= 3 ? 'категорией «' + CAT_NAME[checkState.cat] + '»' : 'всей коллекцией'}${pn.out.length ? ' · с учётом профиля' : ''}</div>
     <div class="res-actions"><button class="btn small" id="toMine">В коллекцию как «моё»</button><button class="btn small" id="toNot">Как «не моё»</button><button class="btn small" id="resetCheck">Очистить</button></div>`;
   const save = async v => { const s = checkState; const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: s.name.trim(), cat: s.cat, verdict: v, photo: s.photo, colors: s.colors, tags: cleanTags(s), note: '', created: Date.now() };
     await DB.put(it); ITEMS.push(it); renderStats(); toast('Добавлено в коллекцию'); };
@@ -900,19 +1086,21 @@ function renderVerdict() {
 
 /* ---------- копия ---------- */
 document.getElementById('exportBtn').onclick = () => {
-  const blob = new Blob([JSON.stringify({ app: 'moy-kod-veshchey', v: 1, items: ITEMS })], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ app: 'moy-kod-veshchey', v: 1, items: ITEMS, profile: PROFILE })], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `stardrobe-${new Date().toISOString().slice(0, 10)}.json`; a.click();
 };
 document.getElementById('importInp').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try { const data = JSON.parse(await f.text()); const list = data.items || [];
     for (const it of list) { await DB.put(it); const i = ITEMS.findIndex(x => x.id === it.id); i >= 0 ? ITEMS[i] = it : ITEMS.push(it); }
-    renderAll(); toast(`Загружено вещей: ${list.length}`);
+    if (data.profile && typeof data.profile === 'object') { PROFILE = { ...blankProfile(), ...data.profile }; saveProfile(); }
+    renderAll(); toast(`Загружено вещей: ${list.length}${data.profile ? ' и профиль' : ''}`);
   } catch { toast('Не получилось прочитать файл'); }
   e.target.value = '';
 };
 
-function renderAll() { renderStats(); if (tab === 'col') renderGrid(); if (tab === 'code') renderCode(); if (tab === 'check') renderCheck(); }
+function renderAll() { renderStats(); if (tab === 'col') renderGrid(); if (tab === 'code') renderCode(); if (tab === 'check') renderCheck(); if (tab === 'prof') renderProfile(); }
+loadProfile();
 DB.open().then(DB.all.bind(DB)).then(list => { ITEMS = list; renderAll(); }).catch(() => {
   // база браузера недоступна: работаем в памяти, данные живут до закрытия вкладки
   const mem = new Map();
