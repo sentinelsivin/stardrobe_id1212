@@ -60,7 +60,7 @@ button { cursor: pointer; }
 .seg button:hover { color: var(--text); }
 .seg button.on { background: var(--grad); color: #04102a; font-weight: 600; box-shadow: 0 0 18px rgba(95, 168, 255, .45); }
 .seg.tabs button { padding: 10px 24px; font-size: 15px; }
-.seg.small button { padding: 6px 13px; font-size: 13px; }
+.seg.small button { flex: none; padding: 6px 15px; font-size: 13px; }
 .btn { padding: 10px 18px; border: 1px solid var(--line2); border-radius: 999px; background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font: 500 14px/1.25 var(--body); transition: border-color .2s, box-shadow .2s, transform .1s; }
 .btn:hover { border-color: var(--sky); box-shadow: 0 0 14px rgba(95, 168, 255, .3); }
 .btn:active { transform: scale(.97); }
@@ -162,7 +162,52 @@ button { cursor: pointer; }
 .why .neu li { color: var(--muted); }
 .res-actions { display: flex; gap: 8px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: rgba(10, 28, 66, .95); border: 1px solid var(--sky); padding: 10px 20px; border-radius: 999px; z-index: 60; font-size: 14px; box-shadow: 0 0 20px rgba(95, 168, 255, .4); }
-@media (max-width: 860px) { .code-grid, .check-grid { grid-template-columns: 1fr; } .photo-row { grid-template-columns: 1fr; } .result { position: static; } .logo { font-size: 50px; } }
+/* ---------- планшет и телефон ---------- */
+@media (max-width: 860px) {
+  .wrap { padding: 16px 14px 90px; }
+  .top { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 16px; }
+  .top-side { width: 100%; }
+  .seg.tabs { width: 100%; }
+  .seg.tabs button { padding: 10px 6px; font-size: 14px; }
+  .logo { font-size: 56px; }
+  .toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .toolbar .left { flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+  .seg.small { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .seg.small::-webkit-scrollbar { display: none; }
+  .code-grid > *, .check-grid > *, .editor > * { min-width: 0; }
+  #addBtn { flex: 1 1 100%; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .code-grid, .check-grid { grid-template-columns: 1fr; }
+  .photo-row { grid-template-columns: 1fr; }
+  .drop { max-width: 260px; }
+  .result { position: static; }
+  .panel { padding: 16px; }
+  .formula { padding: 22px 14px; }
+  .formula .f { font-size: 22px; }
+  .formula .f.anti { font-size: 15px; }
+  .panel h3 { font-size: 34px; }
+  .bar { grid-template-columns: 104px 1fr 36px; gap: 8px; font-size: 13px; }
+  .score { font-size: 68px; }
+  .verdict { font-size: 38px; }
+  .drawer { padding: 16px 16px 30px; }
+  .drawer h2 { font-size: 40px; }
+  .cst-scroll { overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: thin; }
+  .cst-scroll .cst { min-width: 740px; }
+  .cst-swipe { display: block; }
+}
+@media (max-width: 420px) {
+  .grid { grid-template-columns: 1fr 1fr; }
+  .card .meta { padding: 8px 10px 10px; }
+  .card .name { font-size: 13px; }
+  .card .ph { aspect-ratio: 1 / 1.1; }
+  .logo { font-size: 48px; }
+  .chips button { padding: 6px 10px; }
+}
+/* на сенсорных экранах нет наведения: крестик на цвете показываем всегда */
+@media (hover: none) {
+  .sw::after { content: "×"; position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; display: grid; place-items: center; background: rgba(4,16,42,.9); border: 1px solid var(--line2); border-radius: 50%; font-size: 12px; color: #fff; }
+  .sw:hover::after { inset: auto; top: -6px; right: -6px; background: rgba(4,16,42,.9); }
+}
 
 /* ---------- моё созвездие ---------- */
 .constel { margin-bottom: 16px; background: radial-gradient(90% 80% at 50% 40%, rgba(47, 111, 224, .22), rgba(6, 18, 46, .55) 70%); }
@@ -182,3 +227,6 @@ button { cursor: pointer; }
 .cst-name.dim { fill: #7d92b5; font-size: 22px; filter: none; }
 .cst-dim { cursor: help; opacity: .8; }
 .cst-name.start { text-anchor: start; }
+.cst-swipe { display: none; font: 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); text-align: right; margin-top: 4px; }
+.constel { position: relative; }
+.cst-tip { position: absolute; transform: translate(-50%, -100%); padding: 6px 12px; border-radius: 999px; background: rgba(10, 28, 66, .95); border: 1px solid var(--sky); box-shadow: 0 0 16px rgba(95, 168, 255, .45); font-size: 13px; white-space: nowrap; pointer-events: none; z-index: 3; }

@@ -149,6 +149,17 @@ window.renderConstellation = function (el, S, yes, no) {
 
   el.className = 'panel constel';
   el.innerHTML = `<h3>${sym('sparkle', 18)} Моё созвездие</h3>
-    <div class="hint">Каждая звезда — признак, который повторяется в твоих вещах. Чем ярче и крупнее звезда, тем чаще он встречается. Наведи на звезду, чтобы увидеть процент.</div>
-    <svg viewBox="0 0 ${W} ${H}" class="cst" role="img" aria-label="Моё созвездие">${svg}${lines}${stars}${labels}</svg>`;
+    <div class="hint">Каждая звезда — признак, который повторяется в твоих вещах. Чем ярче и крупнее звезда, тем чаще он встречается. Наведи на звезду или нажми на неё, чтобы увидеть процент.</div>
+    <div class="cst-scroll"><svg viewBox="0 0 ${W} ${H}" class="cst" role="img" aria-label="Моё созвездие">${svg}${lines}${stars}${labels}</svg></div><div class="cst-swipe">листай небо в сторону →</div>`;
+  // подсказка по нажатию: на телефоне нет наведения
+  el.onclick = e => {
+    el.querySelector('.cst-tip')?.remove();
+    const g = e.target.closest('.cst-star, .cst-dim'); if (!g) return;
+    const tip = document.createElement('div'); tip.className = 'cst-tip';
+    tip.textContent = g.querySelector('title').textContent;
+    const box = el.getBoundingClientRect(), r = g.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(box.width - 8, r.left + r.width / 2 - box.left)) + 'px';
+    tip.style.top = (r.top - box.top - 8) + 'px';
+    el.append(tip); setTimeout(() => tip.remove(), 2600);
+  };
 };
