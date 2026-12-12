@@ -176,8 +176,7 @@ button { cursor: pointer; }
         </div>
       </div>
       <div class="left">
-        <button class="btn small" id="exportBtn" title="Сохранить всю коллекцию в файл">Сохранить копию</button>
-        <label class="btn small" title="Загрузить коллекцию из файла">Загрузить копию<input type="file" id="importInp" accept=".json" hidden></label>
+        <button class="btn small warn" id="backupNag" hidden title="Сохранить копию можно в профиле">Давно нет копии</button>
         <button class="btn primary" id="addBtn">+ Добавить вещь</button>
       </div>
     </div>
@@ -197,7 +196,6 @@ button { cursor: pointer; }
   </section>
 
   <section id="tab-prof" hidden>
-    <div class="toolbar"><div class="readout">профиль хранится только в этом браузере · его учитывает «Проверка»</div></div>
     <div id="profOut"></div>
   </section>
 </div>
@@ -434,10 +432,11 @@ function cleanTags(st) {
 
 /* ---------- вкладки ---------- */
 let tab = 'col', fCat = '', fVer = '', cCat = '';
-document.getElementById('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab;
-  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
-  ['col','code','check','prof'].forEach(t => document.getElementById('tab-' + t).hidden = t !== tab);
-  renderAll(); };
+function setTab(t) { tab = t;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
+  ['col','code','check','prof'].forEach(k => document.getElementById('tab-' + k).hidden = k !== t);
+  renderAll(); }
+document.getElementById('tabs').onclick = e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); };
 function catSeg(el, cur, cb) {
   el.innerHTML = [['', 'Всё'], ...CATS].map(([k, n]) => `<button data-v="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('');
   el.onclick = e => { const b = e.target.closest('button'); if (b) cb(b.dataset.v); };
@@ -490,26 +489,35 @@ document.getElementById('delBtn').onclick = async () => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('drawerBg').hidden) closeDrawer(); });
 document.addEventListener('paste', e => {
   const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/')); if (!f) return;
-  if (edState) edState._setPhoto(f); else if (tab === 'check') checkState._setPhoto(f);
+  if (edState) edState._setPhoto(f); else if (tab === 'check') checkState._setPhoto(f); else if (tab === 'prof' && profEdit) setAvatar(f);
 });
 
 /* ---------- мой код ---------- */
-function renderCode() {
-  catSeg(document.getElementById('cCat'), cCat, v => { cCat = v; renderCode(); });
-  const items = ITEMS.filter(i => !cCat || i.cat === cCat);
-  const S = stats(items), out = document.getElementById('codeOut');
-  if (S.M < 2) { out.innerHTML = `<div class="panel empty">${sym('moon', 40)}<b>Пока мало данных</b><div>Нужно хотя бы 2–3 вещи с пометкой «моё»${cCat ? ' в этой категории' : ''}. Сейчас: ${S.M}.<br>Для точного кода лучше 10 и больше, и обязательно несколько «не моих»: по ним видно, что тебе не подходит.</div></div>`; return; }
+// формула по набору вещей: что повторяется в «моём» и в «не моём»
+function codeOf(items) {
+  const S = stats(items);
   const minM = S.M >= 6 ? 2 : 1, minN = S.N >= 6 ? 2 : 1;
   const yes = Object.entries(S.cnt).filter(([, c]) => c.m >= minM && c.pm >= .25 && c.w >= .15).sort((a, b) => b[1].w - a[1].w || b[1].pm - a[1].pm);
   const no = Object.entries(S.cnt).filter(([, c]) => c.n >= minN && c.pn >= .25 && -c.w >= .15).sort((a, b) => a[1].w - b[1].w || b[1].pn - a[1].pn);
   const val = k => k.split(':').slice(1).join(':');
-  const grp = list => { const by = {}; list.forEach(([k, c]) => (by[k.split(':')[0]] ||= []).push([k, c])); return GROUP_ORDER.filter(g => by[g]).map(g => [g, by[g]]); };
-  const bars = (list, key) => grp(list).map(([g, arr]) => `<div class="group"><div class="label">${ALL_LABEL[g]}</div><div class="bars">${arr.map(([k, c]) => `<div class="bar"><span>${esc(val(k))}</span><span class="track"><i style="width:${Math.round(c[key] * 100)}%"></i></span><span class="n">${Math.round(c[key] * 100)}%</span></div>`).join('')}</div></div>`).join('');
-  const palette = list => { const cols = []; list.forEach(it => (it.colors || []).slice(0, 3).forEach(h => { const [r,g,b] = hex2rgb(h); if (!cols.some(x => { const [r2,g2,b2] = hex2rgb(x); return Math.hypot(r-r2,g-g2,b-b2) < 30; })) cols.push(h); }));
-    return cols.sort((a, b) => rgb2hsl(...hex2rgb(a))[0] - rgb2hsl(...hex2rgb(b))[0]).map(c => `<i style="background:${c}" title="${colorName(c)}"></i>`).join(''); };
   const pick = (list, n) => { const seen = new Set(), res = []; list.forEach(([k]) => { const g = k.split(':')[0]; if (res.length < n && !seen.has(g)) { seen.add(g); res.push(val(k)); } });
     list.forEach(([k]) => { if (res.length < n && !res.includes(val(k))) res.push(val(k)); }); return res; };
-  const f = pick(yes, 5), af = pick(no, 4);
+  return { S, yes, no, f: S.M >= 2 ? pick(yes, 5) : [], af: S.M >= 2 ? pick(no, 4) : [] };
+}
+// главные цвета вещей без почти одинаковых, по кругу оттенков
+function paletteOf(list) {
+  const cols = []; list.forEach(it => (it.colors || []).slice(0, 3).forEach(h => { const [r,g,b] = hex2rgb(h); if (!cols.some(x => { const [r2,g2,b2] = hex2rgb(x); return Math.hypot(r-r2,g-g2,b-b2) < 30; })) cols.push(h); }));
+  return cols.sort((a, b) => rgb2hsl(...hex2rgb(a))[0] - rgb2hsl(...hex2rgb(b))[0]);
+}
+function renderCode() {
+  catSeg(document.getElementById('cCat'), cCat, v => { cCat = v; renderCode(); });
+  const items = ITEMS.filter(i => !cCat || i.cat === cCat);
+  const { S, yes, no, f, af } = codeOf(items), out = document.getElementById('codeOut');
+  if (S.M < 2) { out.innerHTML = `<div class="panel empty">${sym('moon', 40)}<b>Пока мало данных</b><div>Нужно хотя бы 2–3 вещи с пометкой «моё»${cCat ? ' в этой категории' : ''}. Сейчас: ${S.M}.<br>Для точного кода лучше 10 и больше, и обязательно несколько «не моих»: по ним видно, что тебе не подходит.</div></div>`; return; }
+  const val = k => k.split(':').slice(1).join(':');
+  const grp = list => { const by = {}; list.forEach(([k, c]) => (by[k.split(':')[0]] ||= []).push([k, c])); return GROUP_ORDER.filter(g => by[g]).map(g => [g, by[g]]); };
+  const bars = (list, key) => grp(list).map(([g, arr]) => `<div class="group"><div class="label">${ALL_LABEL[g]}</div><div class="bars">${arr.map(([k, c]) => `<div class="bar"><span>${esc(val(k))}</span><span class="track"><i style="width:${Math.round(c[key] * 100)}%"></i></span><span class="n">${Math.round(c[key] * 100)}%</span></div>`).join('')}</div></div>`).join('');
+  const palette = list => paletteOf(list).map(c => `<i style="background:${c}" title="${colorName(c)}"></i>`).join('');
   out.innerHTML = `
     <div class="panel formula"><div class="label" style="justify-content:center">${sym('sparkle', 10)} твоя формула ${sym('sparkle', 10)}</div>
       <div class="f">${f.length ? f.map(esc).join(' · ') : 'пока не видно закономерностей'}</div>
@@ -573,13 +581,26 @@ function guessFigure(n) {
   return 'rect';
 }
 
-let profTabooOpen = null;
-function renderProfile() {
+let profTabooOpen = null, profEdit = false;
+function renderProfile() { ensureAvatar(); profEdit ? renderProfileEdit() : renderProfileView(); }
+function renderProfileEdit() {
   const P = PROFILE, el = document.getElementById('profOut');
   const one = (key, opts, cur) => `<div class="chips" data-one="${key}">${opts.map(o => { const [v, n, d] = Array.isArray(o) ? o : [o, o]; return `<button data-v="${esc(v)}" class="${cur === v ? 'on' : ''}"${d ? ` title="${esc(d)}"` : ''}>${esc(n)}</button>`; }).join('')}</div>`;
   const desc = (list, v) => (list.find(x => x[0] === v) || [])[2];
   const tabooOpts = (g, base) => [...new Set([...base, ...(P.taboo[g] || [])])];
-  el.innerHTML = `<div class="prof-grid">
+  el.innerHTML = `<div class="toolbar"><div class="readout">редактирование профиля · сохраняется само</div><button class="btn primary" id="profDone">Готово</button></div>
+  <div class="prof-grid">
+    <div class="panel wide"><h3>${sym('sparkle', 16)} Аватар и имя</h3>
+      <div class="ava-row">
+        <div class="ava-wrap"><div class="ava ava-drop" id="avaDrop" title="Нажми, перетащи фото или вставь Ctrl+V">${avatarInner(96)}<input type="file" accept="image/*" id="avaFile" hidden></div>
+          ${P.avatar ? '' : `<button class="ava-dice" id="avaGen" title="Сгенерировать другую">${sym('sparkle', 14)}</button>`}</div>
+        <div class="field" style="flex:1">
+          <label class="field"><span class="label">Имя или ник</span><input id="profName" value="${esc(P.name)}" placeholder="как тебя называть" maxlength="40"></label>
+          <div class="hint">${P.avatar ? 'Чтобы вернуть сгенерированную аватарку, нажми «Сбросить».' : 'Нажми на круг, чтобы поставить своё фото, или перетащи его туда. Кнопка со звёздочкой придумает новую аватарку: другой символ и фон.'}</div>
+          <div class="res-actions" style="justify-content:flex-start;margin-top:0">${P.avatar ? '<button class="btn small danger" id="avaClear">Сбросить фото</button>' : '<button class="btn small" id="avaGen2">Другая аватарка</button>'}</div>
+        </div>
+      </div>
+    </div>
     <div class="panel"><h3>${sym('star', 18)} Параметры</h3>
       <div class="nums">${NUMS.map(([k, l, ph]) => `<label class="field"><span class="label">${l}</span><input data-num="${k}" inputmode="decimal" value="${esc(P.nums[k])}" placeholder="${ph}"></label>`).join('')}</div>
       <div class="hint">Обхваты меряй сантиметром по самым широким местам, талию — по самому узкому. Стопа: от пятки до большого пальца стоя.</div>
@@ -615,6 +636,16 @@ function renderProfile() {
     </div>
   </div>`;
   updateFigHint();
+  document.getElementById('profDone').onclick = () => { profEdit = false; profTabooOpen = null; renderProfile(); window.scrollTo({ top: 0 }); };
+  document.getElementById('profName').oninput = e => { P.name = e.target.value.trim(); saveProfile(); };
+  const drop = document.getElementById('avaDrop'), af = document.getElementById('avaFile');
+  drop.onclick = e => { if (e.target !== af) af.click(); };
+  af.onchange = () => setAvatar(af.files[0]);
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); setAvatar(e.dataTransfer.files[0]); };
+  const ac = document.getElementById('avaClear'); if (ac) ac.onclick = () => { delete P.avatar; saveProfile(); renderProfile(); };
+  ['avaGen', 'avaGen2'].forEach(id => { const b = document.getElementById(id); if (b) b.onclick = () => { genAvatar(); saveProfile(); renderProfile(); }; });
   el.querySelectorAll('[data-num]').forEach(i => i.oninput = () => { P.nums[i.dataset.num] = i.value.trim(); saveProfile(); updateFigHint(); });
   el.querySelectorAll('[data-size]').forEach(i => i.oninput = () => { P.sizes[i.dataset.size] = i.value.trim(); saveProfile(); });
   el.querySelectorAll('[data-one]').forEach(ch => ch.onclick = e => {
@@ -646,6 +677,211 @@ function updateFigHint() {
     g && g !== cur ? `По обхватам похоже на «${nameOf(FIGURES, g)}». <button class="btn small" id="figApply">выбрать</button>` : '',
     !g && !cur ? 'Выбери сама или впиши грудь, талию и бёдра — подскажу примерно.' : ''].filter(Boolean).join(' ');
   const b = document.getElementById('figApply'); if (b) b.onclick = () => { PROFILE.figure = g; saveProfile(); renderProfile(); };
+}
+
+/* аватар: фото, обрезанное в квадрат, или звезда из кода */
+function setAvatar(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const fr = new FileReader();
+  fr.onload = () => { const im = new Image(); im.onload = () => {
+    const side = Math.min(im.width, im.height), out = 320, c = document.createElement('canvas'); c.width = c.height = out;
+    c.getContext('2d').drawImage(im, (im.width - side) / 2, (im.height - side) / 2, side, side, 0, 0, out, out);
+    PROFILE.avatar = c.toDataURL('image/jpeg', .85); saveProfile(); renderProfile();
+  }; im.src = fr.result; };
+  fr.readAsDataURL(file);
+}
+function seededRand(str) {
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+}
+// звезда-знак: несколько звёзд по кругу, соединённых линией; форма зависит от формулы, цвета — от палитры
+function sigilData(code, pal) {
+  const rnd = seededRand(code.f.join('·') || 'stardrobe');
+  const n = 5 + Math.floor(rnd() * 3), a0 = rnd() * Math.PI * 2, pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = a0 + i * Math.PI * 2 / n + (rnd() - .5) * .7, r = .2 + rnd() * .2;
+    pts.push({ x: .5 + Math.cos(a) * r, y: .5 + Math.sin(a) * r, s: .018 + rnd() * .022, c: pal.length ? pal[i % pal.length] : '#e9f6ff' });
+  }
+  pts[0].s = .05;
+  const edges = pts.map((_, i) => [i, (i + 1) % n]).slice(0, n - 1 + (rnd() > .5 ? 1 : 0));
+  edges.push([0, 2 + Math.floor(rnd() * (n - 3))]);
+  return { pts, edges };
+}
+const STAR4 = (x, y, s) => `M${x} ${y - s * 2.2}C${x + s * .3} ${y - s * .3} ${x + s * .3} ${y - s * .3} ${x + s * 2.2} ${y}C${x + s * .3} ${y + s * .3} ${x + s * .3} ${y + s * .3} ${x} ${y + s * 2.2}C${x - s * .3} ${y + s * .3} ${x - s * .3} ${y + s * .3} ${x - s * 2.2} ${y}C${x - s * .3} ${y - s * .3} ${x - s * .3} ${y - s * .3} ${x} ${y - s * 2.2}Z`;
+/* аватарка без фото: случайный символ на случайном фоне */
+const AVA_SYMS = {
+  star: SYMBOLS.star, sparkle: SYMBOLS.sparkle, cloud: SYMBOLS.cloud, moon: SYMBOLS.moon, heart: SYMBOLS.heart,
+  drop: 'M12 2C12 2 5 10.5 5 15a7 7 0 0 0 14 0C19 10.5 12 2 12 2Z',
+  flower: 'M12 2a4.2 4.2 0 1 1 0 8.4a4.2 4.2 0 1 1 0-8.4ZM12 13.6a4.2 4.2 0 1 1 0 8.4a4.2 4.2 0 1 1 0-8.4ZM2 12a4.2 4.2 0 1 1 8.4 0a4.2 4.2 0 1 1-8.4 0ZM13.6 12a4.2 4.2 0 1 1 8.4 0a4.2 4.2 0 1 1-8.4 0ZM12 8.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7Z',
+  comet: 'M16 3.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9ZM12.8 4.8L2.5 21.5L19.2 11.2Z',
+  crystal: 'M12 2l7 8.5-7 11.5-7-11.5Z',
+  constel: null, // созвездие из твоего кода
+};
+const AVA_BGS = [
+  ['#0d2c63', '#2f6fe0', '#e9f6ff'], ['#2a1a6e', '#6f63ff', '#f1ecff'], ['#0b4a5e', '#2fb3c9', '#eafcff'], ['#6a2c5a', '#e87aa8', '#fff1f6'],
+  ['#1f4d3a', '#5fc49a', '#effff6'], ['#6b4a12', '#e0b354', '#fff8e6'], ['#7a2e22', '#f08a62', '#fff3ec'], ['#d9eeff', '#8fc8ff', '#0d2c63'],
+  ['#f3e9dc', '#cdb08a', '#5a3e22'], 'palette',
+];
+function genAvatar() {
+  const g = PROFILE.gen || {}, keys = Object.keys(AVA_SYMS), pal = paletteOf(ITEMS.filter(i => i.verdict === 'mine'));
+  const bgs = AVA_BGS.map((b, i) => i).filter(i => AVA_BGS[i] !== 'palette' || pal.length >= 2);
+  let sy, b; do { sy = keys[Math.floor(Math.random() * keys.length)]; } while (sy === g.s);
+  do { b = bgs[Math.floor(Math.random() * bgs.length)]; } while (b === g.b && bgs.length > 1);
+  PROFILE.gen = { s: sy, b, r: Math.round((Math.random() - .5) * 30), seed: Math.random().toString(36).slice(2, 8) };
+}
+// цвета фона и символа; «palette» — два крайних цвета твоей палитры
+function avaColors() {
+  const g = PROFILE.gen, bg = AVA_BGS[g.b];
+  if (bg !== 'palette') return bg;
+  const pal = paletteOf(ITEMS.filter(i => i.verdict === 'mine'));
+  if (pal.length < 2) return AVA_BGS[0];
+  const c1 = pal[0], c2 = pal[pal.length - 1], l = (rgb2hsl(...hex2rgb(c1))[2] + rgb2hsl(...hex2rgb(c2))[2]) / 2;
+  return [c1, c2, l > .6 ? '#0d2c63' : '#f4f9ff'];
+}
+let avaN = 0;
+function genAvatarSvg(size) {
+  const g = PROFILE.gen, [c1, c2, fg] = avaColors(), id = 'ag' + (++avaN), glow = rgb2hsl(...hex2rgb(fg))[2] > .6 ? `filter:drop-shadow(0 0 3px ${fg}aa)` : '';
+  let mark;
+  if (g.s === 'constel') {
+    const { pts, edges } = sigilData({ f: [g.seed] }, []);
+    mark = edges.map(([a, b]) => `<line x1="${pts[a].x * 100}" y1="${pts[a].y * 100}" x2="${pts[b].x * 100}" y2="${pts[b].y * 100}" stroke="${fg}" stroke-opacity=".55" stroke-width="1.2"/>`).join('')
+      + pts.map(p => `<path d="${STAR4(p.x * 100, p.y * 100, p.s * 100)}" fill="${fg}"/>`).join('');
+  } else mark = `<path d="${AVA_SYMS[g.s]}" fill="${fg}" transform="translate(50 50) rotate(${g.r}) scale(2.6) translate(-12 -12)"/>`;
+  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
+    <rect width="100" height="100" fill="url(#${id})"/><g style="${glow}">${mark}</g></svg>`;
+}
+function avatarInner(size) { return PROFILE.avatar ? `<img src="${PROFILE.avatar}" alt="">` : genAvatarSvg(size); }
+
+/* силуэт фигуры: плечи, талия, бёдра */
+const FIG_W = { hourglass: [9, 4.6, 9], pear: [6.5, 5, 10], rect: [8, 7.4, 8], apple: [8, 9.4, 8], invtri: [10.5, 6.6, 6.2] };
+function figSvg(k, h = 26) {
+  const [s, w, b] = FIG_W[k] || FIG_W.rect, c = 12;
+  return `<svg class="fig" viewBox="0 0 24 40" width="${h * .6}" height="${h}" aria-hidden="true"><circle cx="12" cy="3" r="2.6"/><path d="M${c - s} 8C${c - s} 14 ${c - w} 16 ${c - w} 20C${c - w} 24 ${c - b} 26 ${c - b} 29L${c - b * .55} 39H${c + b * .55}L${c + b} 29C${c + b} 26 ${c + w} 24 ${c + w} 20C${c + w} 16 ${c + s} 14 ${c + s} 8Z"/></svg>`;
+}
+
+/* копия: когда сохраняли в последний раз */
+const BACKUP_KEY = 'moy-kod-veshchey:backup';
+const lastBackup = () => { try { return +localStorage.getItem(BACKUP_KEY) || 0; } catch { return 0; } };
+const backupOverdue = () => ITEMS.length > 0 && Date.now() - lastBackup() > 14 * 864e5;
+const plural = (n, f) => f[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 1 : 2];
+function ago(ts) { const d = Math.floor((Date.now() - ts) / 864e5); return d <= 0 ? 'сегодня' : d === 1 ? 'вчера' : `${d} ${plural(d, ['день', 'дня', 'дней'])} назад`; }
+function renderNag() { const b = document.getElementById('backupNag'); b.hidden = !backupOverdue(); b.onclick = () => setTab('prof'); }
+
+/* итоговая карточка профиля */
+function renderProfileView() {
+  const P = PROFILE, el = document.getElementById('profOut'), code = codeOf(ITEMS), pal = paletteOf(code.S.mine);
+  const ring = pal.length >= 2 ? `conic-gradient(${[...pal, pal[0]].join(',')})` : 'var(--grad)';
+  const badges = [P.season && [sym('sparkle', 10), nameOf(SEASONS, P.season)], P.undertone && [sym('heart', 10), nameOf(UNDERTONES, P.undertone) + ' подтон'],
+    P.figure && [figSvg(P.figure, 16), nameOf(FIGURES, P.figure)], P.fit && [sym('cloud', 11), 'ношу ' + nameOf(FITS, P.fit)]].filter(Boolean);
+  const s = P.sizes, n = P.nums;
+  const tiles = [['верх', s.top], ['низ', s.bottom], ['RU', s.ru], ['джинсы', s.jeans], ['обувь', s.shoe]].filter(t => t[1]);
+  const body = [['рост', n.height], ['грудь', n.chest], ['талия', n.waist], ['бёдра', n.hips], ['стопа', n.foot]].filter(t => t[1]);
+  const wear = [P.rise && 'талия ' + P.rise, P.length && 'брюки ' + P.length, P.heel && 'каблук ' + P.heel].filter(Boolean);
+  const taboo = Object.values(P.taboo || {}).flat();
+  const M = code.S.M, N = code.S.N, first = ITEMS.length ? Math.min(...ITEMS.map(i => i.created || Date.now())) : 0;
+  const lb = lastBackup(), over = backupOverdue();
+  const empty = !P.name && !P.avatar && !badges.length && !tiles.length;
+  el.innerHTML = `<div class="panel prof-card">
+      <div class="ava big" style="--ring:${ring}">${avatarInner(150)}</div>
+      <div class="prof-name ${P.name ? '' : 'none'}">${esc(P.name) || 'Без имени'}</div>
+      <div class="prof-motto">${code.f.length ? code.f.map(esc).join(' · ') : '<span>добавь вещи с пометкой «моё» — здесь появится твоя формула</span>'}</div>
+      ${pal.length ? `<div class="palette">${pal.slice(0, 12).map(c => `<i style="background:${c}" title="${colorName(c)}"></i>`).join('')}</div>` : ''}
+      ${badges.length ? `<div class="prof-badges">${badges.map(([i, t]) => `<span>${i}${esc(t)}</span>`).join('')}</div>` : ''}
+      ${empty ? '<div class="hint">Заполни профиль: «Проверка» начнёт учитывать фигуру, цветотип, посадку и то, что ты не носишь.</div>' : ''}
+      <div class="res-actions"><button class="btn primary" id="profEditBtn">${empty ? 'Заполнить профиль' : 'Изменить'}</button><button class="btn" id="profPng">Сохранить картинкой</button></div>
+    </div>
+    <div class="prof-grid">
+      <div class="panel"><h3>${sym('star', 18)} В примерочную</h3>
+        ${tiles.length ? `<div class="tiles">${tiles.map(([l, v]) => `<div class="tile"><b>${esc(v)}</b><span>${l}</span></div>`).join('')}</div>` : '<div class="hint">Размеры пока не заполнены.</div>'}
+        ${body.length ? `<div class="hint">${body.map(([l, v]) => `${l} ${esc(v)}`).join(' · ')} см</div>` : ''}
+        ${wear.length ? `<div class="hint">${wear.map(esc).join(' · ')}</div>` : ''}
+      </div>
+      <div class="panel not"><h3>${sym('cloud', 18)} Не ношу</h3>
+        ${taboo.length ? `<div class="why"><ul class="con">${taboo.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '<div class="hint">Список пуст. Добавь то, что тебе точно не подходит, и «Проверка» будет предупреждать.</div>'}
+      </div>
+      <div class="panel"><h3>${sym('moon', 16)} Коллекция</h3>
+        <div class="tiles"><div class="tile"><b>${ITEMS.length}</b><span>${plural(ITEMS.length, ['вещь', 'вещи', 'вещей'])}</span></div><div class="tile"><b>${M}</b><span>моё</span></div><div class="tile"><b>${N}</b><span>не моё</span></div></div>
+        ${first ? `<div class="hint">Собираешь с ${new Date(first).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}.</div>` : ''}
+      </div>
+      <div class="panel ${over ? 'warn' : ''}"><h3>${sym('heart', 16)} Копия</h3>
+        <div class="hint">Вещи и профиль хранятся только в этом браузере. Если его почистить, всё пропадёт. Сохраняй копию в файл время от времени: по ней всё восстановится и здесь, и на другом устройстве.</div>
+        <div class="backup-state">${lb ? `Последняя копия: ${ago(lb)}` : 'Копию ещё не сохраняла'}${over ? ' · пора сохранить' : ''}</div>
+        <div class="res-actions" style="justify-content:flex-start;margin-top:0"><button class="btn ${over ? 'primary' : ''}" id="exportBtn">Сохранить копию</button><label class="btn">Загрузить копию<input type="file" id="importInp" accept=".json" hidden></label></div>
+      </div>
+    </div>`;
+  document.getElementById('profEditBtn').onclick = () => { profEdit = true; renderProfile(); window.scrollTo({ top: 0 }); };
+  document.getElementById('profPng').onclick = saveCardPng;
+  document.getElementById('exportBtn').onclick = exportCopy;
+  document.getElementById('importInp').onchange = importCopy;
+}
+
+/* карточка картинкой: без размеров и обхватов, только стиль */
+async function saveCardPng() {
+  const P = PROFILE, code = codeOf(ITEMS), pal = paletteOf(code.S.mine), W = 1080, H = 1350;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  try { await document.fonts.load('100px Stezhok'); } catch {}
+  const bg = x.createLinearGradient(0, 0, 0, H);
+  [[0, '#02060f'], [.35, '#061331'], [.68, '#0b2756'], [.8, '#1b4f92'], [.81, '#0b2450'], [1, '#04102a']].forEach(([o, col]) => bg.addColorStop(o, col));
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  const glow = (gx, gy, r, col) => { const g = x.createRadialGradient(gx, gy, 0, gx, gy, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+  glow(200, 220, 520, 'rgba(111,99,255,.22)'); glow(900, 120, 460, 'rgba(79,155,255,.2)');
+  const rnd = seededRand('sky' + (P.name || ''));
+  for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(220,240,255,${.25 + rnd() * .6})`; x.beginPath(); x.arc(rnd() * W, rnd() * H * .78, rnd() * 1.8 + .3, 0, 7); x.fill(); }
+  // аватар
+  const cx = W / 2, cy = 330, R = 170;
+  x.save(); x.shadowColor = 'rgba(95,168,255,.7)'; x.shadowBlur = 50;
+  const ring = x.createConicGradient ? x.createConicGradient(0, cx, cy) : x.createLinearGradient(cx - R, cy, cx + R, cy);
+  const rc = pal.length >= 2 ? [...pal, pal[0]] : ['#8fe3ff', '#4f9bff', '#6f63ff', '#8fe3ff'];
+  rc.forEach((col, i) => ring.addColorStop(i / (rc.length - 1), col));
+  x.fillStyle = ring; x.beginPath(); x.arc(cx, cy, R + 10, 0, 7); x.fill(); x.restore();
+  x.fillStyle = '#071736'; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
+  x.save(); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.clip();
+  if (P.avatar) { const im = new Image(); im.src = P.avatar; await im.decode(); x.drawImage(im, cx - R, cy - R, R * 2, R * 2); }
+  else {
+    const g = P.gen, [c1, c2, fg] = avaColors(), bgr = x.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+    bgr.addColorStop(0, c1); bgr.addColorStop(1, c2); x.fillStyle = bgr; x.fillRect(cx - R, cy - R, R * 2, R * 2);
+    x.fillStyle = fg; x.strokeStyle = fg; if (rgb2hsl(...hex2rgb(fg))[2] > .6) { x.shadowColor = fg; x.shadowBlur = 18; }
+    if (g.s === 'constel') {
+      const { pts, edges } = sigilData({ f: [g.seed] }, []), sx = v => cx - R + v * R * 2, sy = v => cy - R + v * R * 2;
+      x.globalAlpha = .55; x.lineWidth = 4;
+      edges.forEach(([a, b]) => { x.beginPath(); x.moveTo(sx(pts[a].x), sy(pts[a].y)); x.lineTo(sx(pts[b].x), sy(pts[b].y)); x.stroke(); });
+      x.globalAlpha = 1; pts.forEach(p => x.fill(new Path2D(STAR4(sx(p.x), sy(p.y), p.s * R * 2))));
+    } else {
+      const k = R * 2 / 100 * 2.6; x.translate(cx, cy); x.rotate(g.r * Math.PI / 180); x.scale(k, k); x.translate(-12, -12); x.fill(new Path2D(AVA_SYMS[g.s]));
+    }
+  }
+  x.restore();
+  x.textAlign = 'center';
+  // имя
+  if (P.name) {
+    x.font = '400 110px Stezhok, "Segoe Script", cursive';
+    const ng = x.createLinearGradient(cx - 300, 0, cx + 300, 0); ng.addColorStop(0, '#e9f6ff'); ng.addColorStop(.5, '#9fd8ff'); ng.addColorStop(1, '#a99bff');
+    x.save(); x.shadowColor = 'rgba(95,168,255,.6)'; x.shadowBlur = 24; x.fillStyle = ng; x.fillText(P.name, cx, 640, W - 120); x.restore();
+  }
+  // формула, с переносом строк
+  let y = P.name ? 730 : 640;
+  x.font = '300 42px "Segoe UI", system-ui, sans-serif'; x.fillStyle = '#e6f1ff';
+  const words = code.f.length ? code.f : ['мой код вещей'], lines = [''];
+  words.forEach(w => { const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' · ' + w : w; if (x.measureText(t).width > W - 160) lines.push(w); else lines[lines.length - 1] = t; });
+  lines.forEach(l => { x.fillText(l, cx, y); y += 56; });
+  // палитра
+  const pp = pal.slice(0, 10);
+  if (pp.length) { y += 30; const r = 26, gap = 18, w0 = pp.length * r * 2 + (pp.length - 1) * gap; pp.forEach((col, i) => { const px = cx - w0 / 2 + r + i * (r * 2 + gap);
+    x.fillStyle = col; x.beginPath(); x.arc(px, y, r, 0, 7); x.fill(); x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 3; x.stroke(); }); y += 70; }
+  // бейджи
+  const bs = [P.season && nameOf(SEASONS, P.season), P.undertone && nameOf(UNDERTONES, P.undertone) + ' подтон', P.figure && nameOf(FIGURES, P.figure), P.fit && 'ношу ' + nameOf(FITS, P.fit)].filter(Boolean);
+  if (bs.length) {
+    x.font = '500 30px "Segoe UI", system-ui, sans-serif';
+    const ws = bs.map(b => x.measureText(b).width + 52), rows = [[]]; let rw = 0;
+    ws.forEach((w, i) => { if (rw + w > W - 140 && rows[rows.length - 1].length) { rows.push([]); rw = 0; } rows[rows.length - 1].push(i); rw += w + 14; });
+    rows.forEach(row => { const tw = row.reduce((a, i) => a + ws[i], 0) + (row.length - 1) * 14; let px = cx - tw / 2;
+      row.forEach(i => { x.fillStyle = 'rgba(20,48,104,.6)'; x.strokeStyle = 'rgba(150,200,255,.4)'; x.lineWidth = 2;
+        x.beginPath(); x.roundRect(px, y - 34, ws[i], 60, 30); x.fill(); x.stroke(); x.fillStyle = '#bfe3ff'; x.fillText(bs[i], px + ws[i] / 2, y + 7); px += ws[i] + 14; });
+      y += 76; });
+  }
+  x.font = '400 54px Stezhok, "Segoe Script", cursive'; x.fillStyle = 'rgba(191,227,255,.85)'; x.fillText('Стардроб', cx, H - 70);
+  c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `stardrobe-карточка${P.name ? '-' + P.name.replace(/[\\/:*?"<>|]/g, '') : ''}.png`; a.click(); toast('Карточка сохранена'); }, 'image/png');
 }
 
 // что профиль говорит о вещи из «Проверки»
@@ -737,11 +973,13 @@ function renderVerdict() {
 }
 
 /* ---------- копия ---------- */
-document.getElementById('exportBtn').onclick = () => {
+function exportCopy() {
   const blob = new Blob([JSON.stringify({ app: 'moy-kod-veshchey', v: 1, items: ITEMS, profile: PROFILE })], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `мой-код-${new Date().toISOString().slice(0, 10)}.json`; a.click();
-};
-document.getElementById('importInp').onchange = async e => {
+  try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch {}
+  renderAll();
+}
+async function importCopy(e) {
   const f = e.target.files[0]; if (!f) return;
   try { const data = JSON.parse(await f.text()); const list = data.items || [];
     for (const it of list) { await DB.put(it); const i = ITEMS.findIndex(x => x.id === it.id); i >= 0 ? ITEMS[i] = it : ITEMS.push(it); }
@@ -749,10 +987,11 @@ document.getElementById('importInp').onchange = async e => {
     renderAll(); toast(`Загружено вещей: ${list.length}${data.profile ? ' и профиль' : ''}`);
   } catch { toast('Не получилось прочитать файл'); }
   e.target.value = '';
-};
+}
 
-function renderAll() { renderStats(); if (tab === 'col') renderGrid(); if (tab === 'code') renderCode(); if (tab === 'check') renderCheck(); if (tab === 'prof') renderProfile(); }
+function renderAll() { renderStats(); renderNag(); if (tab === 'col') renderGrid(); if (tab === 'code') renderCode(); if (tab === 'check') renderCheck(); if (tab === 'prof') renderProfile(); }
 loadProfile();
+function ensureAvatar() { if (!PROFILE.gen || !(PROFILE.gen.s in AVA_SYMS) || !AVA_BGS[PROFILE.gen.b]) { genAvatar(); saveProfile(); } }
 DB.open().then(DB.all.bind(DB)).then(list => { ITEMS = list; renderAll(); }).catch(() => {
   // база браузера недоступна: работаем в памяти, данные живут до закрытия вкладки
   const mem = new Map();
