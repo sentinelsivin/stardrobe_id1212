@@ -149,17 +149,94 @@ window.renderConstellation = function (el, S, yes, no) {
 
   el.className = 'panel constel';
   el.innerHTML = `<h3>${sym('sparkle', 18)} Моё созвездие</h3>
-    <div class="hint">Каждая звезда — признак, который повторяется в твоих вещах. Чем ярче и крупнее звезда, тем чаще он встречается. Наведи на звезду или нажми на неё, чтобы увидеть процент.</div>
-    <div class="cst-scroll"><svg viewBox="0 0 ${W} ${H}" class="cst" role="img" aria-label="Моё созвездие">${svg}${lines}${stars}${labels}</svg></div><div class="cst-swipe">листай небо в сторону →</div>`;
-  // подсказка по нажатию: на телефоне нет наведения
-  el.onclick = e => {
-    el.querySelector('.cst-tip')?.remove();
-    const g = e.target.closest('.cst-star, .cst-dim'); if (!g) return;
+    <div class="hint">Каждая звезда — признак, который повторяется в твоих вещах. Чем ярче и крупнее звезда, тем чаще он встречается. Нажми на звезду, чтобы увидеть процент. Небо можно двигать, а приближать — колёсиком мыши или двумя пальцами.</div>
+    <div class="cst-view"><svg class="cst" role="img" aria-label="Моё созвездие" preserveAspectRatio="xMidYMid meet">${svg}${lines}${stars}${labels}</svg>
+      <div class="cst-zoom"><button type="button" data-z="in" aria-label="Приблизить">+</button><button type="button" data-z="out" aria-label="Отдалить">−</button><button type="button" data-z="home" aria-label="Показать всё небо">⟲</button></div>
+    </div>`;
+
+  /* камера: двигать мышью или пальцем, приближать колёсиком, двумя пальцами, двойным щелчком или кнопками */
+  const view = el.querySelector('.cst-view'), sv = view.querySelector('svg');
+  const cam = { x: CX, y: H / 2, z: 1 };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const size = () => { const r = view.getBoundingClientRect(); return [r.width || 1, r.height || 1]; };
+  const zFit = () => { const [w, h] = size(); return Math.min(w / W, h / H); };        // всё небо целиком
+  const zHome = () => { const [w, h] = size(); return Math.max(zFit(), Math.min(h / H, w / 520)); }; // на телефоне сразу крупнее
+  let zMin = zFit(), zMax = zFit() * 5;
+  function apply() {
+    const [w, h] = size(), vw = w / cam.z, vh = h / cam.z;
+    // небо не уезжает за край: центр камеры держим внутри картинки
+    cam.x = vw >= W ? CX : clamp(cam.x, vw / 2, W - vw / 2);
+    cam.y = vh >= H ? H / 2 : clamp(cam.y, vh / 2, H - vh / 2);
+    sv.setAttribute('viewBox', [cam.x - vw / 2, cam.y - vh / 2, vw, vh].map(v => v.toFixed(1)).join(' '));
+    view.classList.toggle('zoomed', cam.z > zFit() * 1.02);
+  }
+  const toWorld = (px, py) => { const [w, h] = size(); return [cam.x + (px - w / 2) / cam.z, cam.y + (py - h / 2) / cam.z]; };
+  function zoomAt(px, py, k) {
+    const [wx, wy] = toWorld(px, py), [w, h] = size(), nz = clamp(cam.z * k, zMin, zMax);
+    cam.x = wx - (px - w / 2) / nz; cam.y = wy - (py - h / 2) / nz; cam.z = nz; apply();
+  }
+  let anim = 0;
+  function flyTo(x, y, z) {
+    cancelAnimationFrame(anim);
+    const a = { ...cam }, t0 = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - t0) / 380), e = 1 - Math.pow(1 - p, 3);
+      cam.z = Math.exp(Math.log(a.z) + (Math.log(z) - Math.log(a.z)) * e);
+      cam.x = a.x + (x - a.x) * e; cam.y = a.y + (y - a.y) * e; apply();
+      if (p < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  }
+  const home = (now) => { zMin = zFit(); zMax = zFit() * 5; now ? (Object.assign(cam, { x: CX, y: H / 2, z: zHome() }), apply()) : flyTo(CX, H / 2, zHome()); };
+  home(true);
+  new ResizeObserver(() => { zMin = zFit(); zMax = zFit() * 5; cam.z = clamp(cam.z, zMin, zMax); apply(); }).observe(view);
+
+  const ptrs = new Map(); let moved = false, pinch = null;
+  const local = e => { const r = view.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  view.addEventListener('pointerdown', e => {
+    if (e.target.closest('.cst-zoom')) return;
+    try { view.setPointerCapture(e.pointerId); } catch (_) {}
+    cancelAnimationFrame(anim);
+    const [x, y] = local(e); ptrs.set(e.pointerId, { x, y, x0: x, y0: y, target: e.target });
+    if (ptrs.size === 1) moved = false;
+    view.classList.add('drag');
+  });
+  view.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const [x, y] = local(e), dx = x - p.x, dy = y - p.y; p.x = x; p.y = y;
+    if (Math.hypot(x - p.x0, y - p.y0) > 6) moved = true;
+    if (ptrs.size === 1 && moved) { cam.x -= dx / cam.z; cam.y -= dy / cam.z; apply(); }
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      if (pinch) { zoomAt(mx, my, d / pinch.d); cam.x -= (mx - pinch.mx) / cam.z; cam.y -= (my - pinch.my) / cam.z; apply(); }
+      pinch = { d, mx, my }; moved = true;
+    }
+  });
+  const up = e => {
+    const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
+    if (ptrs.size < 2) pinch = null;
+    if (!ptrs.size) view.classList.remove('drag');
+    if (p && !moved && !ptrs.size && e.type === 'pointerup') showTip(document.elementFromPoint(e.clientX, e.clientY) || p.target);
+  };
+  view.addEventListener('pointerup', up);
+  view.addEventListener('pointercancel', up);
+  view.addEventListener('wheel', e => { e.preventDefault(); cancelAnimationFrame(anim); const [x, y] = local(e); zoomAt(x, y, Math.exp(-e.deltaY * .0018)); }, { passive: false });
+  view.addEventListener('dblclick', e => { if (e.target.closest('.cst-zoom')) return; const [x, y] = local(e), [wx, wy] = toWorld(x, y); flyTo(wx, wy, clamp(cam.z * 2, zMin, zMax)); });
+  view.querySelector('.cst-zoom').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.z === 'home') return home();
+    flyTo(cam.x, cam.y, clamp(cam.z * (b.dataset.z === 'in' ? 1.6 : 1 / 1.6), zMin, zMax));
+  });
+
+  // подсказка по нажатию на звезду: на телефоне нет наведения
+  function showTip(t) {
+    view.querySelector('.cst-tip')?.remove();
+    const g = t && t.closest && t.closest('.cst-star, .cst-dim'); if (!g) return;
     const tip = document.createElement('div'); tip.className = 'cst-tip';
     tip.textContent = g.querySelector('title').textContent;
-    const box = el.getBoundingClientRect(), r = g.getBoundingClientRect();
-    tip.style.left = Math.max(8, Math.min(box.width - 8, r.left + r.width / 2 - box.left)) + 'px';
-    tip.style.top = (r.top - box.top - 8) + 'px';
-    el.append(tip); setTimeout(() => tip.remove(), 2600);
-  };
+    const box = view.getBoundingClientRect(), r = g.getBoundingClientRect();
+    tip.style.left = clamp(r.left + r.width / 2 - box.left, 70, box.width - 70) + 'px';
+    tip.style.top = Math.max(34, r.top - box.top - 8) + 'px';
+    view.append(tip); setTimeout(() => tip.remove(), 2600);
+  }
 };
