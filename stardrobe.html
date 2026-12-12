@@ -477,7 +477,7 @@ window.renderConstellation = function (el, S, yes, no) {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const size = () => { const r = view.getBoundingClientRect(); return [r.width || 1, r.height || 1]; };
   const zFit = () => { const [w, h] = size(); return Math.min(w / W, h / H); };        // всё небо целиком
-  const zHome = () => { const [w, h] = size(); return Math.max(zFit(), Math.min(h / H, w / 520)); }; // на телефоне сразу крупнее
+  const zHome = () => { const [w, h] = size(); return Math.max(zFit(), Math.min(1, w / 400)); }; // на телефоне сразу крупнее
   let zMin = zFit(), zMax = zFit() * 5;
   function apply() {
     const [w, h] = size(), vw = w / cam.z, vh = h / cam.z;
@@ -505,8 +505,15 @@ window.renderConstellation = function (el, S, yes, no) {
     anim = requestAnimationFrame(step);
   }
   const home = (now) => { zMin = zFit(); zMax = zFit() * 5; now ? (Object.assign(cam, { x: CX, y: H / 2, z: zHome() }), apply()) : flyTo(CX, H / 2, zHome()); };
-  home(true);
-  new ResizeObserver(() => { zMin = zFit(); zMax = zFit() * 5; cam.z = clamp(cam.z, zMin, zMax); apply(); }).observe(view);
+  // пока вкладка скрыта, размер окна неизвестен: начальный вид выставляем, когда небо впервые показано
+  let shown = false;
+  const ready = () => view.getBoundingClientRect().width > 0;
+  if (ready()) { home(true); shown = true; }
+  new ResizeObserver(() => {
+    if (!ready()) return;
+    if (!shown) { shown = true; return home(true); }
+    zMin = zFit(); zMax = zFit() * 5; cam.z = clamp(cam.z, zMin, zMax); apply();
+  }).observe(view);
 
   const ptrs = new Map(); let moved = false, pinch = null;
   const local = e => { const r = view.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };

@@ -64,7 +64,8 @@
   }
   renderAll();
 
-  const scene = location.hash.slice(1);
+  const phone = location.hash.endsWith('-phone');           // кадр для скриншота с телефона
+  const scene = location.hash.slice(1).replace('-phone', '');
   const click = sel => document.querySelector(sel).click();
   if (scene === 'code') click('[data-tab=code]');
   if (scene === 'item') openItem(ITEMS.find(i => i.name === 'Льняная рубашка'));
@@ -77,5 +78,7 @@
     document.getElementById('e-name').value = 'Льняной пиджак';
     for (const v of ['лён', 'матовая', 'строгая', 'без деталей']) [...document.querySelectorAll('#checkEditor .chips button')].find(b => b.dataset.v === v)?.click();
   }
+  if (phone && scene === 'code') { await wait(300); document.getElementById('constel')?.scrollIntoView({ block: 'start' }); }
+  if (phone && scene === 'check') { await wait(400); document.querySelector('#tab-check .result')?.scrollIntoView({ block: 'start' }); }
   if (scene === 'empty') { for (const it of ITEMS) await DB.del(it.id); ITEMS.length = 0; renderAll(); }
 })();
