@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071736">
 <title>Мой код вещей</title>
 <style>
 @font-face { font-family: "Sexsmith"; src: url("__FONT__") format("opentype"); font-display: swap; }
@@ -172,10 +173,11 @@ button { cursor: pointer; }
       <div class="left">
         <div class="seg small" id="fCat"></div>
         <div class="seg small" id="fVer">
-          <button data-v="" class="on">Все</button><button data-v="mine">Моё</button><button data-v="not">Не моё</button>
+          <button data-v="" class="on">Все</button><button data-v="mine">Моё</button><button data-v="not">Не моё</button><button data-v="wish">Хочу</button>
         </div>
       </div>
       <div class="left">
+        <button class="btn small warn" id="wishNag" hidden></button>
         <button class="btn small warn" id="backupNag" hidden title="Сохранить копию можно в профиле">Давно нет копии</button>
         <button class="btn primary" id="addBtn">+ Добавить вещь</button>
       </div>
@@ -203,6 +205,7 @@ button { cursor: pointer; }
 <div class="drawer-bg" id="drawerBg" hidden>
   <div class="drawer">
     <div class="head"><h2 id="drawerTitle">Новая вещь</h2><button class="btn small" id="closeDrawer">Закрыть</button></div>
+    <div id="itemExtra"></div>
     <div class="editor" id="itemEditor"></div>
     <div class="foot">
       <button class="btn danger" id="delBtn">Удалить</button>
@@ -351,9 +354,10 @@ function makeEditor(root, state, { onChange = () => {}, withVerdict = true, with
     root.innerHTML = `
       ${withName ? `<label class="field"><span class="label">Название</span><input id="e-name" value="${esc(state.name)}" placeholder="например, льняная рубашка"></label>` : ''}
       <div class="field"><span class="label">Что это</span><div class="seg small" id="e-cat">${CATS.map(([k, n]) => `<button data-v="${k}" class="${state.cat === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-      ${withVerdict ? `<div class="field"><span class="label">Твоё?</span><div class="seg" id="e-ver"><button data-v="mine" class="${state.verdict === 'mine' ? 'on' : ''}">${sym('sparkle', 11)} Моё</button><button data-v="not" class="${state.verdict === 'not' ? 'on' : ''}">Не моё</button></div></div>` : ''}
+      ${withVerdict ? `<div class="field"><span class="label">Твоё?</span><div class="seg" id="e-ver"><button data-v="mine" class="${state.verdict === 'mine' ? 'on' : ''}">${sym('sparkle', 11)} Моё</button><button data-v="not" class="${state.verdict === 'not' ? 'on' : ''}">Не моё</button><button data-v="wish" class="${state.verdict === 'wish' ? 'on' : ''}">${sym('heart', 10)} Хочу</button></div>${state.verdict === 'wish' ? '<div class="hint">Вещь, которую думаешь купить. Через 3 дня приложение спросит, хочешь ли её до сих пор.</div>' : ''}</div>` : ''}
+      ${state.cat === 'clothes' ? `<div class="field"><span class="label">Тип</span><div class="chips" id="e-kind">${KINDS.map(([k, n]) => `<button data-v="${k}" class="${state.kind === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>` : ''}
       <div class="photo-row">
-        <div class="drop" id="e-drop">${state.photo ? `<img src="${state.photo}" title="Нажми на фото, чтобы взять цвет из этой точки"><button class="clear" id="e-clear">убрать</button>` : `<span>Перетащи фото сюда,<br>вставь Ctrl+V<br>или нажми, чтобы выбрать</span>`}<input type="file" accept="image/*" id="e-file" hidden></div>
+        <div class="drop" id="e-drop">${state.photo ? `<img src="${state.photo}" title="Нажми на фото, чтобы взять цвет из этой точки"><button class="clear" id="e-clear">убрать</button>` : `<span>Перетащи фото сюда,<br>вставь Ctrl+V<br>или нажми, чтобы выбрать</span><button class="btn small cam" id="e-cam">${sym('sparkle', 9)} Снять камерой</button>`}<input type="file" accept="image/*" id="e-file" hidden><input type="file" accept="image/*" capture="environment" id="e-camf" hidden></div>
         <div class="field">
           <span class="label">${sym('sparkle', 9)} Цвета</span>
           <div class="swatches">${state.colors.map((c, i) => `<button class="sw" data-i="${i}" style="background:${c}" title="${colorName(c)} — нажми, чтобы убрать"></button>`).join('')}
@@ -363,7 +367,9 @@ function makeEditor(root, state, { onChange = () => {}, withVerdict = true, with
         </div>
       </div>
       ${groups.map(([g, def]) => `<div class="field"><span class="label">${def.label}</span><div class="chips" data-g="${g}">${knownOpts(g).map(o => `<button data-v="${esc(o)}" class="${(state.tags[g] || []).includes(o) ? 'on' : ''}">${esc(o)}</button>`).join('')}<button class="add-tag" data-add="${g}">+ своё</button></div></div>`).join('')}
-      ${withName ? `<label class="field"><span class="label">Заметка</span><textarea id="e-note" rows="2" placeholder="где видела, чем зацепило">${esc(state.note)}</textarea></label>` : ''}`;
+      <div class="nums"><label class="field"><span class="label">Цена, ₽</span><input id="e-price" inputmode="decimal" value="${esc(state.price)}" placeholder="по желанию"></label>
+        ${state.verdict === 'wish' || !withVerdict ? `<label class="field wide2"><span class="label">Ссылка</span><input id="e-link" value="${esc(state.link)}" placeholder="где продаётся"></label>` : ''}</div>
+      ${withName && withVerdict ? `<label class="field"><span class="label">Заметка</span><textarea id="e-note" rows="2" placeholder="где видела, чем зацепило">${esc(state.note)}</textarea></label>` : ''}`;
     bind();
   }
   function setPhoto(file) {
@@ -384,6 +390,10 @@ function makeEditor(root, state, { onChange = () => {}, withVerdict = true, with
     const $ = s => root.querySelector(s);
     $('#e-name')?.addEventListener('input', e => { state.name = e.target.value; });
     $('#e-note')?.addEventListener('input', e => { state.note = e.target.value; });
+    $('#e-price').oninput = e => { state.price = e.target.value.trim(); };
+    $('#e-link')?.addEventListener('input', e => { state.link = e.target.value.trim(); });
+    $('#e-kind')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.kind = state.kind === b.dataset.v ? '' : b.dataset.v; render(); onChange(); });
+    const camf = $('#e-camf'); camf.onchange = () => setPhoto(camf.files[0]);
     $('#e-cat').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.cat = b.dataset.v; render(); onChange(); };
     $('#e-ver')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.verdict = b.dataset.v; render(); onChange(); });
     const drop = $('#e-drop'), file = $('#e-file');
@@ -400,7 +410,8 @@ function makeEditor(root, state, { onChange = () => {}, withVerdict = true, with
         for (let i = 0; i < d.length; i += 4) { r0 += d[i]; g0 += d[i+1]; b0 += d[i+2]; n++; }
         state.colors.push(rgb2hex(r0/n, g0/n, b0/n)); render(); onChange(); return;
       }
-      if (e.target === file) return;
+      if (e.target === file || e.target === camf) return;
+      if (e.target.closest('#e-cam')) { camf.click(); return; }
       file.click();
     };
     file.onchange = () => setPhoto(file.files[0]);
@@ -425,7 +436,21 @@ function makeEditor(root, state, { onChange = () => {}, withVerdict = true, with
   render();
   return { render };
 }
-const blank = () => ({ id: null, name: '', cat: 'clothes', verdict: 'mine', photo: null, colors: [], tags: {}, note: '' });
+const blank = () => ({ id: null, name: '', cat: 'clothes', kind: '', verdict: 'mine', photo: null, colors: [], tags: {}, note: '', price: '', link: '' });
+const KINDS = [['top', 'верх'], ['bottom', 'низ'], ['dress', 'платье'], ['outer', 'верхняя одежда'], ['shoes', 'обувь'], ['bag', 'сумка'], ['acc', 'аксессуар']];
+const KIND_NAME = Object.fromEntries(KINDS);
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const DAY = 864e5;
+const money = n => Math.round(n).toLocaleString('ru-RU') + ' ₽';
+// состояние редактора → вещь для базы
+function toItem(s, v = s.verdict) {
+  const it = { id: s.id || newId(), name: s.name.trim(), cat: s.cat, verdict: v, photo: s.photo, colors: s.colors, tags: cleanTags(s), note: s.note || '', created: s.created || Date.now() };
+  if (s.cat === 'clothes' && s.kind) it.kind = s.kind;
+  if (num(s.price)) it.price = num(s.price);
+  if (v === 'wish') { if (s.link) it.link = s.link; it.wishAt = s.wishAt || Date.now(); if (s.askAt) it.askAt = s.askAt; if (s.score != null) it.score = s.score; }
+  if (s.wears) { it.wears = s.wears; it.lastWorn = s.lastWorn; }
+  return it;
+}
 function cleanTags(st) {
   const out = {}; Object.entries(GROUPS).forEach(([g, def]) => { if (def.for.includes(st.cat) && st.tags[g]?.length) out[g] = [...st.tags[g]]; }); return out;
 }
@@ -450,17 +475,62 @@ function renderGrid() {
   const list = ITEMS.filter(i => (!fCat || i.cat === fCat) && (!fVer || i.verdict === fVer)).sort((a, b) => b.created - a.created);
   const g = document.getElementById('grid');
   if (!ITEMS.length) { g.innerHTML = `<div class="empty" style="grid-column:1/-1">${sym('sparkle', 40)}<b>Здесь соберётся твой код</b><div>Добавь вещи, которые тебя окружают или попадаются на глаза: одежду, ароматы, предметы, интерьер.<br>Отмечай каждую как «моё» или «не моё». Чем больше вещей, тем точнее код.</div><button class="btn primary" onclick="openItem()">+ Добавить первую вещь</button></div>`; return; }
-  if (!list.length) { g.innerHTML = `<div class="empty" style="grid-column:1/-1">Под этот фильтр ничего нет</div>`; return; }
-  g.innerHTML = list.map(it => `<button class="card" data-id="${it.id}">
-    <span class="badge ${it.verdict}">${it.verdict === 'mine' ? 'моё' : 'не моё'}</span>
+  const sv = savedTotal(), head = fVer === 'wish' && sv.n ? `<div class="panel saved" style="grid-column:1/-1">${sym('heart', 14)} Передумала покупать: ${sv.n} ${plural(sv.n, ['вещь', 'вещи', 'вещей'])}${sv.sum ? ` · сэкономлено ${money(sv.sum)}` : ''}</div>` : '';
+  if (!list.length) { g.innerHTML = head + `<div class="empty" style="grid-column:1/-1">${fVer === 'wish' ? 'Список «хочу» пуст. Добавь вещь с пометкой «хочу» или сохрани её из «Проверки».' : 'Под этот фильтр ничего нет'}</div>`; return; }
+  g.innerHTML = head + list.map(it => { const due = it.verdict === 'wish' && wishDue(it);
+    return `<button class="card${due ? ' due' : ''}" data-id="${it.id}">
+    <span class="badge ${it.verdict}">${it.verdict === 'mine' ? 'моё' : it.verdict === 'wish' ? (due ? 'пора решить' : 'хочу') : 'не моё'}</span>
     <div class="ph">${it.photo ? `<img src="${it.photo}" alt="">` : sym(it.cat === 'scent' ? 'cloud' : 'star', 54)}</div>
     <div class="meta"><div class="name">${esc(it.name) || '<span style="color:var(--muted)">без названия</span>'}</div>
-    <div class="row"><span class="readout">${CAT_NAME[it.cat]}</span><span class="dots">${(it.colors || []).slice(0, 4).map(c => `<i style="background:${c}"></i>`).join('')}</span></div></div></button>`).join('');
+    <div class="row"><span class="readout">${it.kind ? KIND_NAME[it.kind] : CAT_NAME[it.cat]}</span><span class="dots">${(it.colors || []).slice(0, 4).map(c => `<i style="background:${c}"></i>`).join('')}</span></div>
+    ${cardSub(it)}</div></button>`; }).join('');
   g.querySelectorAll('.card').forEach(c => c.onclick = () => openItem(ITEMS.find(i => i.id === c.dataset.id)));
 }
 function renderStats() {
-  const m = ITEMS.filter(i => i.verdict === 'mine').length;
-  document.getElementById('stats').textContent = `моё ${m} · не моё ${ITEMS.length - m}`;
+  const c = v => ITEMS.filter(i => i.verdict === v).length, w = c('wish');
+  document.getElementById('stats').textContent = `моё ${c('mine')} · не моё ${c('not')}${w ? ` · хочу ${w}` : ''}`;
+  const due = ITEMS.filter(i => i.verdict === 'wish' && wishDue(i)).length, b = document.getElementById('wishNag');
+  b.hidden = !due; b.textContent = `${due} ${plural(due, ['вещь ждёт', 'вещи ждут', 'вещей ждут'])} решения`;
+  b.onclick = () => { fVer = 'wish'; document.querySelectorAll('#fVer button').forEach(x => x.classList.toggle('on', x.dataset.v === 'wish')); setTab('col'); };
+}
+/* ---------- хочу, носки, цена ---------- */
+const wishAsk = it => it.askAt || (it.wishAt || it.created) + 3 * DAY;
+const wishDue = it => Date.now() >= wishAsk(it);
+const isToday = ts => ts && new Date(ts).toDateString() === new Date().toDateString();
+const cpw = it => it.price / Math.max(1, it.wears || 0);
+function savedTotal() { const a = PROFILE.saved || []; return { n: a.length, sum: a.reduce((x, y) => x + (y.price || 0), 0) }; }
+function cardSub(it) {
+  if (it.verdict === 'wish') { const j = judge(it); return `<div class="sub">${j.state === 'ok' ? `<span>${j.score}% по коду</span>` : '<span></span>'}${it.price ? `<span>${money(it.price)}</span>` : ''}</div>`; }
+  if (it.verdict === 'mine' && it.price) return `<div class="sub"><span>${it.wears ? `${it.wears}× носила` : 'ещё не носила'}</span><span>${money(cpw(it))}${it.wears ? '/раз' : ''}</span></div>`;
+  return '';
+}
+// блок над редактором: решение по «хочу» или счётчик носок
+function renderItemExtra() {
+  const el = document.getElementById('itemExtra'), it = ITEMS.find(i => i.id === edState?.id);
+  if (!it) { el.innerHTML = ''; return; }
+  const sync = () => { Object.assign(edState, { verdict: it.verdict, wears: it.wears, lastWorn: it.lastWorn, askAt: it.askAt }); };
+  if (it.verdict === 'wish') {
+    const days = Math.floor((Date.now() - (it.wishAt || it.created)) / DAY), due = wishDue(it), left = Math.ceil((wishAsk(it) - Date.now()) / DAY), j = judge(it);
+    const link = /^https?:\/\//i.test(it.link || '') ? `<a class="btn small" href="${esc(it.link)}" target="_blank" rel="noopener">Открыть ссылку</a>` : '';
+    el.innerHTML = `<div class="panel wish-box${due ? ' due' : ''}">
+      <div class="wish-q">${due ? 'Всё ещё хочешь?' : `Думаешь ${days ? days + ' ' + plural(days, ['день', 'дня', 'дней']) : 'с сегодняшнего дня'}`}</div>
+      <div class="hint">${due ? `Ты добавила её ${days} ${plural(days, ['день', 'дня', 'дней'])} назад.` : `Спрошу через ${left} ${plural(left, ['день', 'дня', 'дней'])}. Купить можно и раньше.`}${j.state === 'ok' ? ` Совпадение с твоим кодом: ${j.score}%.` : ''}</div>
+      <div class="res-actions" style="justify-content:flex-start;margin-top:4px"><button class="btn small primary" id="wBought">Купила</button><button class="btn small" id="wSkip">Передумала</button>${due ? '<button class="btn small" id="wLater">Ещё подумаю</button>' : ''}${link}</div></div>`;
+    document.getElementById('wBought').onclick = async () => { it.verdict = 'mine'; ['wishAt', 'askAt', 'link', 'score'].forEach(k => delete it[k]); await DB.put(it); closeDrawer(); renderAll(); toast('Поздравляю с покупкой! Вещь теперь в «моём»'); };
+    document.getElementById('wSkip').onclick = async () => { (PROFILE.saved ||= []).push({ name: it.name, price: it.price || 0, ts: Date.now() }); saveProfile();
+      await DB.del(it.id); ITEMS = ITEMS.filter(i => i.id !== it.id); closeDrawer(); renderAll(); toast(it.price ? `Сэкономлено ${money(it.price)}` : 'Убрано из «хочу»'); };
+    const l = document.getElementById('wLater'); if (l) l.onclick = async () => { it.askAt = Date.now() + 3 * DAY; await DB.put(it); sync(); renderItemExtra(); renderAll(); };
+    return;
+  }
+  if (it.verdict === 'mine' && it.cat === 'clothes') {
+    const today = isToday(it.lastWorn);
+    el.innerHTML = `<div class="panel wish-box"><div class="wear-row"><div><div class="wish-q">${it.wears ? `Носила ${it.wears} ${plural(it.wears, ['раз', 'раза', 'раз'])}` : 'Ещё не носила'}</div>
+      <div class="hint">${it.lastWorn ? `Последний раз: ${ago(it.lastWorn)}.` : 'Отмечай, когда надеваешь: так видно, что окупилось, а что висит без дела.'}${it.price ? ` Один раз носки сейчас стоит ${money(cpw(it))}.` : ' Укажи цену ниже, чтобы считать цену за носку.'}</div></div>
+      <button class="btn small ${today ? '' : 'primary'}" id="wWear" ${today ? 'disabled' : ''}>${today ? 'Сегодня уже отмечено' : 'Надела сегодня'}</button></div></div>`;
+    document.getElementById('wWear').onclick = async () => { it.wears = (it.wears || 0) + 1; it.lastWorn = Date.now(); await DB.put(it); sync(); renderItemExtra(); renderAll(); toast('Отмечено'); };
+    return;
+  }
+  el.innerHTML = '';
 }
 
 /* ---------- окно вещи ---------- */
@@ -470,6 +540,7 @@ function openItem(it) {
   document.getElementById('drawerTitle').textContent = it ? 'Вещь' : 'Новая вещь';
   document.getElementById('delBtn').hidden = !it;
   makeEditor(document.getElementById('itemEditor'), edState);
+  renderItemExtra();
   document.getElementById('drawerBg').hidden = false;
 }
 window.openItem = openItem;
@@ -478,7 +549,7 @@ document.getElementById('closeDrawer').onclick = closeDrawer;
 document.getElementById('drawerBg').onmousedown = e => { if (e.target.id === 'drawerBg') closeDrawer(); };
 document.getElementById('addBtn').onclick = () => openItem();
 document.getElementById('saveBtn').onclick = async () => {
-  const s = edState; const it = { id: s.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), name: s.name.trim(), cat: s.cat, verdict: s.verdict, photo: s.photo, colors: s.colors, tags: cleanTags(s), note: s.note || '', created: s.created || Date.now() };
+  const it = toItem(edState);
   await DB.put(it); const i = ITEMS.findIndex(x => x.id === it.id); i >= 0 ? ITEMS[i] = it : ITEMS.push(it);
   closeDrawer(); renderAll(); toast('Сохранено');
 };
@@ -535,6 +606,42 @@ function renderCode() {
         ${S.N ? '<div class="hint">Процент: в какой доле не твоих вещей есть этот признак.</div>' : ''}</div>
     </div>`;
   if (window.renderConstellation && yes.length) window.renderConstellation(document.getElementById('constel'), S, yes, no);
+  if (!cCat || cCat === 'clothes') out.insertAdjacentHTML('beforeend', wardrobeHtml());
+}
+
+/* гардероб: чего не хватает и что окупилось */
+function wardrobeHtml() {
+  const cl = ITEMS.filter(i => i.cat === 'clothes' && i.verdict === 'mine'); if (!cl.length) return '';
+  const by = Object.fromEntries(KINDS.map(([k]) => [k, cl.filter(i => i.kind === k)])), noKind = cl.filter(i => !i.kind).length;
+  const gaps = [], n = k => by[k].length;
+  const miss = [!n('top') && !n('dress') && 'верх', !n('bottom') && !n('dress') && 'низ', !n('outer') && 'верхняя одежда', !n('shoes') && 'обувь'].filter(Boolean);
+  if (cl.length - noKind >= 3 && miss.length) gaps.push(`Нет совсем: ${miss.join(', ')}.`);
+  if (n('top') >= 4 && n('top') >= 3 * Math.max(1, n('bottom'))) gaps.push(`Верхов ${n('top')}, а низов ${n('bottom')}: низ пригодится больше, чем ещё один верх.`);
+  if (n('bottom') >= 4 && n('bottom') >= 3 * Math.max(1, n('top'))) gaps.push(`Низов ${n('bottom')}, а верхов ${n('top')}: верх пригодится больше, чем ещё один низ.`);
+  // базовые вещи вне твоей температуры цвета
+  const want = (codeOf(ITEMS.filter(i => i.cat === 'clothes')).yes.find(([k]) => k.startsWith('temp:')) || [''])[0].split(':')[1];
+  if (want && want !== 'нейтральный') ['outer', 'shoes', 'bag'].forEach(k => {
+    const arr = by[k].filter(i => i.colors?.[0]); if (arr.length < 2) return;
+    const temps = arr.map(i => colorTraits(i.colors[0]).temp);
+    if (!temps.includes(want) && !temps.includes('нейтральный')) gaps.push(`${KIND_NAME[k][0].toUpperCase() + KIND_NAME[k].slice(1)}: все вещи ${temps[0] === 'тёплый' ? 'тёплых' : 'холодных'} оттенков, а твоя палитра ${want}.`);
+  });
+  const priced = cl.filter(i => i.price), now = Date.now();
+  const idle = priced.filter(i => i.wears ? now - i.lastWorn > 90 * DAY : now - i.created > 30 * DAY).sort((a, b) => b.price - a.price).slice(0, 3);
+  const best = priced.filter(i => i.wears && !idle.includes(i)).sort((a, b) => cpw(a) - cpw(b)).slice(0, 3);
+  const row = (i, t) => `<div class="w-item"><span class="thumb">${i.photo ? `<img src="${i.photo}" alt="">` : `<i style="background:${i.colors?.[0] || '#0d2c63'}"></i>`}</span><span>${esc(i.name || KIND_NAME[i.kind] || 'без названия')}</span><b>${t}</b></div>`;
+  const sv = savedTotal();
+  return `<div class="code-grid" style="margin-top:16px">
+    <div class="panel"><h3>${sym('moon', 16)} Гардероб</h3>
+      <div class="tiles">${KINDS.map(([k, l]) => `<div class="tile${n(k) ? '' : ' zero'}"><b>${n(k)}</b><span>${l}</span></div>`).join('')}</div>
+      ${gaps.length ? `<div class="why" style="margin-top:12px"><div class="label">Чего не хватает</div><ul class="gaps">${gaps.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div>` : '<div class="hint" style="margin-top:10px">Явных пробелов не видно.</div>'}
+      ${noKind ? `<div class="hint">У ${noKind} ${plural(noKind, ['вещи', 'вещей', 'вещей'])} не указан тип. Укажи его, и отчёт станет точнее.</div>` : ''}
+    </div>
+    <div class="panel"><h3>${sym('heart', 16)} Окупаемость</h3>
+      ${best.length ? `<div class="label">Лучше всего окупились</div>${best.map(i => row(i, money(cpw(i)) + '/раз')).join('')}` : ''}
+      ${idle.length ? `<div class="label" style="margin-top:10px">Висят без дела — может, продать?</div>${idle.map(i => row(i, i.wears ? 'не носила ' + ago(i.lastWorn).replace(' назад', '') : 'ни разу')).join('')}` : ''}
+      ${!priced.length ? '<div class="hint">Укажи у своей одежды цену и отмечай «Надела сегодня» в окне вещи. Здесь появится цена одной носки и вещи, которые висят без дела.</div>' : !best.length && !idle.length ? '<div class="hint">Отмечай, когда надеваешь вещи, и здесь появится их окупаемость.</div>' : ''}
+      ${sv.n ? `<div class="hint" style="margin-top:10px">Передумала покупать: ${sv.n} ${plural(sv.n, ['вещь', 'вещи', 'вещей'])}${sv.sum ? `, сэкономлено ${money(sv.sum)}` : ''}.</div>` : ''}
+    </div></div>`;
 }
 
 /* ---------- профиль ---------- */
@@ -547,13 +654,15 @@ const NUMS = [['height', 'Рост, см', '165'], ['weight', 'Вес, кг', '�
 const SIZE_INT = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
 const SIZE_TXT = [['ru', 'Размер RU', '44'], ['jeans', 'Джинсы W/L', '27/32'], ['shoe', 'Обувь EU', '38']];
 const FIGURES = [['hourglass', 'песочные часы', 'плечи и бёдра примерно равны, талия заметно уже'], ['pear', 'груша', 'бёдра шире плеч'], ['rect', 'прямоугольник', 'плечи, талия и бёдра почти на одной линии'], ['apple', 'яблоко', 'объём в области талии и живота, стройные ноги'], ['invtri', 'перевёрнутый треугольник', 'плечи шире бёдер']];
+// что идёт фигуре; top — верх и верхняя одежда, bottom — низ, all — платье или тип не указан
 const FIG_FORM = {
-  hourglass: { good: ['облегающая', 'струящаяся', 'плавная'], bad: ['объёмная', 'массивная'] },
-  pear:      { good: ['струящаяся', 'плавная'], bad: [] },
-  rect:      { good: ['асимметричная', 'объёмная', 'геометричная'], bad: [] },
-  apple:     { good: ['струящаяся', 'плавная', 'строгая'], bad: ['облегающая'] },
-  invtri:    { good: ['струящаяся', 'плавная', 'тонкая'], bad: ['объёмная', 'массивная'] },
+  hourglass: { all: { good: ['облегающая', 'струящаяся', 'плавная'], bad: ['объёмная', 'массивная'] } },
+  pear:      { top: { good: ['объёмная', 'асимметричная', 'геометричная'], bad: [] }, bottom: { good: ['струящаяся', 'плавная'], bad: ['облегающая'] }, all: { good: ['струящаяся', 'плавная'], bad: [] } },
+  rect:      { all: { good: ['асимметричная', 'объёмная', 'геометричная'], bad: [] } },
+  apple:     { bottom: { good: ['строгая', 'облегающая'], bad: [] }, all: { good: ['струящаяся', 'плавная', 'строгая'], bad: ['облегающая'] } },
+  invtri:    { top: { good: ['струящаяся', 'плавная', 'тонкая'], bad: ['объёмная', 'массивная'] }, bottom: { good: ['объёмная', 'струящаяся'], bad: [] }, all: { good: ['струящаяся', 'плавная'], bad: ['массивная'] } },
 };
+const NO_FIT_KINDS = ['shoes', 'bag', 'acc'];
 const UNDERTONES = [['warm', 'тёплый'], ['cold', 'холодный'], ['neutral', 'нейтральный']];
 const SEASONS = [['spring', 'весна', 'тёплый подтон, светлые и чистые цвета'], ['summer', 'лето', 'холодный подтон, светлые приглушённые цвета'], ['autumn', 'осень', 'тёплый подтон, глубокие приглушённые цвета'], ['winter', 'зима', 'холодный подтон, контрастные: яркие, тёмные, белый']];
 const SEASON = {
@@ -801,7 +910,7 @@ function renderProfileView() {
         ${taboo.length ? `<div class="why"><ul class="con">${taboo.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '<div class="hint">Список пуст. Добавь то, что тебе точно не подходит, и «Проверка» будет предупреждать.</div>'}
       </div>
       <div class="panel"><h3>${sym('moon', 16)} Коллекция</h3>
-        <div class="tiles"><div class="tile"><b>${ITEMS.length}</b><span>${plural(ITEMS.length, ['вещь', 'вещи', 'вещей'])}</span></div><div class="tile"><b>${M}</b><span>моё</span></div><div class="tile"><b>${N}</b><span>не моё</span></div></div>
+        <div class="tiles"><div class="tile"><b>${ITEMS.length}</b><span>${plural(ITEMS.length, ['вещь', 'вещи', 'вещей'])}</span></div><div class="tile"><b>${M}</b><span>моё</span></div><div class="tile"><b>${N}</b><span>не моё</span></div>${ITEMS.some(i => i.verdict === 'wish') ? `<div class="tile"><b>${ITEMS.filter(i => i.verdict === 'wish').length}</b><span>хочу</span></div>` : ''}</div>
         ${first ? `<div class="hint">Собираешь с ${new Date(first).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}.</div>` : ''}
       </div>
       <div class="panel ${over ? 'warn' : ''}"><h3>${sym('heart', 16)} Копия</h3>
@@ -905,7 +1014,8 @@ function profileNotes(st) {
         else if (good.length) { adj += 3; out.push(['pro', `${good.join(', ')} — подходит «${n}»`]); }
       }
     }
-    const form = tg.form || [], fit = FIT_FORM[P.fit], fig = FIG_FORM[P.figure];
+    const noFit = NO_FIT_KINDS.includes(st.kind), part = st.kind === 'top' || st.kind === 'outer' ? 'top' : st.kind === 'bottom' ? 'bottom' : 'all';
+    const form = tg.form || [], fit = noFit ? null : FIT_FORM[P.fit], figR = noFit ? null : FIG_FORM[P.figure], fig = figR && (figR[part] || figR.all);
     if (fit) form.forEach(f => {
       if (fit.good.includes(f)) { adj += 3; out.push(['pro', `${f} — как ты любишь носить`]); }
       if (fit.bad.includes(f)) { adj -= 3; out.push(['con', `${f}, а ты носишь ${nameOf(FITS, P.fit)}`]); }
@@ -935,40 +1045,83 @@ function renderCheck() {
   if (!checkEditorInited) { makeEditor(document.getElementById('checkEditor'), checkState, { withVerdict: false, withName: true, onChange: renderVerdict }); checkEditorInited = true; }
   renderVerdict();
 }
-function renderVerdict() {
-  const el = document.getElementById('checkResult');
-  const pool = ITEMS.filter(i => i.cat === checkState.cat);
-  const S = stats(pool.length >= 3 ? pool : ITEMS);
-  const tags = itemTags({ colors: checkState.colors, tags: cleanTags(checkState) });
-  if (S.M < 2) { el.innerHTML = `<div class="empty">${sym('moon', 36)}<b>Не с чем сравнить</b><div>Сначала добавь в коллекцию хотя бы несколько вещей с пометками «моё» и «не моё».</div></div>`; return; }
-  if (!tags.length) { el.innerHTML = `<div class="empty">${sym('sparkle', 36)}<b>Опиши вещь</b><div>Добавь фото или цвета и отметь свойства слева. Результат появится здесь сразу.</div></div>`; return; }
+// оценка вещи по коду и профилю
+function judge(st) {
+  const judged = ITEMS.filter(i => i.verdict !== 'wish'), pool = judged.filter(i => i.cat === st.cat);
+  const S = stats(pool.length >= 3 ? pool : judged), poolCat = pool.length >= 3;
+  const tags = itemTags({ colors: st.colors, tags: cleanTags(st) });
+  if (S.M < 2) return { state: 'nodata' };
+  if (!tags.length) return { state: 'empty' };
   const val = k => k.split(':').slice(1).join(':');
   const pro = [], con = [], neu = []; let sum = 0, n = 0;
   tags.forEach(t => { const c = S.cnt[t];
     if (!c) { neu.push(val(t)); return; }
     sum += c.w; n++;
     if (c.w >= .1) pro.push(val(t)); else if (c.w <= -.1) con.push(val(t)); else neu.push(val(t)); });
-  const pn = profileNotes(checkState);
-  if (!n) { el.innerHTML = `<div class="empty">${sym('cloud', 36)}<b>Что-то новое</b><div>Таких признаков ещё нет в твоей коллекции, сравнить не с чем.</div></div><div class="why">${profileBlock(pn, checkState.cat)}</div>`; return; }
+  const pn = profileNotes(st);
+  if (!n) return { state: 'new', pn };
   let score = Math.round(50 + 50 * (sum / n) * 1.6) + pn.adj;
   if (pn.taboo) score = Math.min(score, 35);
   score = Math.max(0, Math.min(100, score));
-  const [cls, word] = score >= 65 ? ['ok', 'Моё'] : score >= 42 ? ['mid', 'Частично моё'] : ['no', 'Не моё'];
-  const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
-  el.innerHTML = `<div class="label" style="justify-content:center">${sym('sparkle', 10)} совпадение с твоим кодом</div>
-    <div class="score">${score}%</div><div class="verdict ${cls}">${word}</div>
+  return { state: 'ok', score, pro, con, neu, pn, poolCat };
+}
+
+/* с чем носить: вещи из «моего», которые дополняют эту по типу и не спорят по цвету */
+const PAIRS = { top: ['bottom', 'outer', 'shoes', 'bag'], bottom: ['top', 'outer', 'shoes', 'bag'], dress: ['outer', 'shoes', 'bag'], outer: ['top', 'bottom', 'dress'], shoes: ['top', 'bottom', 'dress'], bag: ['top', 'bottom', 'dress'], acc: ['top', 'bottom', 'dress'] };
+const NEUTRAL = new Set(['чёрный', 'белый', 'серый', 'бежевый', 'тёмно-синий']);
+function colorsMatch(a, b) {
+  const x = a.colors?.[0], y = b.colors?.[0]; if (!x || !y) return .6;
+  if (NEUTRAL.has(colorName(x)) || NEUTRAL.has(colorName(y))) return 1;
+  const hx = rgb2hsl(...hex2rgb(x))[0], hy = rgb2hsl(...hex2rgb(y))[0], dh = Math.min(Math.abs(hx - hy), 360 - Math.abs(hx - hy));
+  if (dh < 35) return .9;                                  // тон в тон
+  const tx = colorTraits(x), ty = colorTraits(y);
+  if (tx.sat === 'яркий' && ty.sat === 'яркий') return .2; // два разных ярких спорят
+  if (tx.temp === ty.temp) return .75;
+  return dh > 150 ? .6 : .35;                              // контраст — можно, рядом по кругу — спорят
+}
+function goesWith(st) {
+  if (st.cat !== 'clothes' || !st.kind) return null;
+  const mine = ITEMS.filter(i => i.cat === 'clothes' && i.verdict === 'mine' && i.kind && i.id !== st.id);
+  const list = mine.filter(i => PAIRS[st.kind].includes(i.kind)).map(i => [i, colorsMatch(st, i)]).filter(([, m]) => m >= .6).sort((a, b) => b[1] - a[1]).map(([i]) => i);
+  const other = { top: 'bottom', bottom: 'top' }[st.kind];
+  return { list, outfits: other ? list.filter(i => i.kind === other).length : null, other, typed: mine.length };
+}
+function goesBlock(st) {
+  if (st.cat !== 'clothes') return '';
+  const g = goesWith(st);
+  if (!g) return `<div class="prof"><div class="label">С чем носить</div><div class="hint">Отметь слева тип вещи, и я подберу пары из твоего гардероба.</div></div>`;
+  if (!g.typed) return `<div class="prof"><div class="label">С чем носить</div><div class="hint">У вещей в коллекции пока не указан тип. Укажи его у своей одежды, и здесь появятся пары.</div></div>`;
+  const head = g.outfits != null ? (g.outfits ? `${g.outfits} ${plural(g.outfits, ['комплект', 'комплекта', 'комплектов'])} с тем, что уже есть` : `не с чем собрать комплект: нет подходящего ${g.other === 'top' ? 'верха' : 'низа'}`)
+    : (g.list.length ? `подходит к ${g.list.length} ${plural(g.list.length, ['вещи', 'вещам', 'вещам'])} из гардероба` : 'к твоим вещам пока не подходит');
+  return `<div class="prof"><div class="label">С чем носить</div><div class="goes-head ${g.list.length ? '' : 'none'}">${head}</div>
+    ${g.list.length ? `<div class="goes">${g.list.slice(0, 6).map(i => `<span class="thumb" title="${esc(i.name || KIND_NAME[i.kind])}">${i.photo ? `<img src="${i.photo}" alt="">` : `<i style="background:${i.colors?.[0] || '#0d2c63'}"></i>`}<em>${esc(i.name || KIND_NAME[i.kind])}</em></span>`).join('')}</div>` : ''}</div>`;
+}
+
+function renderVerdict() {
+  const el = document.getElementById('checkResult'), st = checkState, j = judge(st);
+  if (j.state === 'nodata') { el.innerHTML = `<div class="empty">${sym('moon', 36)}<b>Не с чем сравнить</b><div>Сначала добавь в коллекцию хотя бы несколько вещей с пометками «моё» и «не моё».</div></div>`; return; }
+  if (j.state === 'empty') { el.innerHTML = `<div class="empty">${sym('sparkle', 36)}<b>Опиши вещь</b><div>Добавь фото или цвета и отметь свойства слева. Результат появится здесь сразу.</div></div>`; return; }
+  const actions = `<div class="res-actions"><button class="btn small" id="toMine">В коллекцию как «моё»</button><button class="btn small" id="toNot">Как «не моё»</button><button class="btn small" id="toWish">${sym('heart', 10)} В «хочу»</button><button class="btn small" id="resetCheck">Очистить</button></div>`;
+  if (j.state === 'new') el.innerHTML = `<div class="empty">${sym('cloud', 36)}<b>Что-то новое</b><div>Таких признаков ещё нет в твоей коллекции, сравнить не с чем.</div></div><div class="why">${goesBlock(st)}${profileBlock(j.pn, st.cat)}</div>${actions}`;
+  else {
+    const [cls, word] = j.score >= 65 ? ['ok', 'Моё'] : j.score >= 42 ? ['mid', 'Частично моё'] : ['no', 'Не моё'];
+    const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
+    el.innerHTML = `<div class="label" style="justify-content:center">${sym('sparkle', 10)} совпадение с твоим кодом</div>
+    <div class="score">${j.score}%</div><div class="verdict ${cls}">${word}</div>
     <div class="why">
-      ${pro.length ? `<div class="pro"><div class="label">Совпадает с твоим</div><ul>${li(pro)}</ul></div>` : ''}
-      ${con.length ? `<div class="con"><div class="label">Похоже на «не твоё»</div><ul>${li(con)}</ul></div>` : ''}
-      ${neu.length ? `<div class="neu"><div class="label">Нейтрально или ещё не встречалось</div><ul>${li(neu)}</ul></div>` : ''}
-      ${profileBlock(pn, checkState.cat)}
+      ${j.pro.length ? `<div class="pro"><div class="label">Совпадает с твоим</div><ul>${li(j.pro)}</ul></div>` : ''}
+      ${j.con.length ? `<div class="con"><div class="label">Похоже на «не твоё»</div><ul>${li(j.con)}</ul></div>` : ''}
+      ${j.neu.length ? `<div class="neu"><div class="label">Нейтрально или ещё не встречалось</div><ul>${li(j.neu)}</ul></div>` : ''}
+      ${goesBlock(st)}
+      ${profileBlock(j.pn, st.cat)}
     </div>
-    <div class="readout" style="margin-top:14px">сравнение с ${pool.length >= 3 ? 'категорией «' + CAT_NAME[checkState.cat] + '»' : 'всей коллекцией'}${pn.out.length ? ' · с учётом профиля' : ''}</div>
-    <div class="res-actions"><button class="btn small" id="toMine">В коллекцию как «моё»</button><button class="btn small" id="toNot">Как «не моё»</button><button class="btn small" id="resetCheck">Очистить</button></div>`;
-  const save = async v => { const s = checkState; const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: s.name.trim(), cat: s.cat, verdict: v, photo: s.photo, colors: s.colors, tags: cleanTags(s), note: '', created: Date.now() };
-    await DB.put(it); ITEMS.push(it); renderStats(); toast('Добавлено в коллекцию'); };
+    <div class="readout" style="margin-top:14px">сравнение с ${j.poolCat ? 'категорией «' + CAT_NAME[st.cat] + '»' : 'всей коллекцией'}${j.pn.out.length ? ' · с учётом профиля' : ''}</div>${actions}`;
+  }
+  const save = async v => { const it = toItem({ ...checkState, id: null, note: '', score: j.state === 'ok' ? j.score : undefined }, v);
+    await DB.put(it); ITEMS.push(it); renderStats(); toast(v === 'wish' ? 'Добавлено в «хочу». Спрошу через 3 дня' : 'Добавлено в коллекцию'); };
   document.getElementById('toMine').onclick = () => save('mine');
   document.getElementById('toNot').onclick = () => save('not');
+  document.getElementById('toWish').onclick = () => save('wish');
   document.getElementById('resetCheck').onclick = () => { checkState = blank(); checkState.verdict = null; checkEditorInited = false; renderCheck(); };
 }
 
@@ -989,6 +1142,11 @@ async function importCopy(e) {
   e.target.value = '';
 }
 
+// установка на телефон и работа без интернета: только на сайте, не в скачанном файле и не на локальном сервере
+if (location.protocol === 'https:') {
+  document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 function renderAll() { renderStats(); renderNag(); if (tab === 'col') renderGrid(); if (tab === 'code') renderCode(); if (tab === 'check') renderCheck(); if (tab === 'prof') renderProfile(); }
 loadProfile();
 function ensureAvatar() { if (!PROFILE.gen || !(PROFILE.gen.s in AVA_SYMS) || !AVA_BGS[PROFILE.gen.b]) { genAvatar(); saveProfile(); } }

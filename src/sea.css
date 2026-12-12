@@ -203,6 +203,36 @@ button { cursor: pointer; }
 #figHint .btn { margin-left: 4px; padding: 3px 11px; font-size: 12px; }
 .res-actions { display: flex; gap: 8px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: rgba(10, 28, 66, .95); border: 1px solid var(--sky); padding: 10px 20px; border-radius: 999px; z-index: 60; font-size: 14px; box-shadow: 0 0 20px rgba(95, 168, 255, .4); }
+/* ---------- хочу, носки, гардероб ---------- */
+.badge.wish { background: rgba(111, 99, 255, .85); color: #fff; }
+.badge.wish::before { content: "♥"; }
+.card.due { border-color: rgba(255, 200, 120, .55); box-shadow: 0 0 18px rgba(255, 200, 120, .25); }
+.card.due .badge.wish { background: linear-gradient(120deg, #ffd59a, #ff9bb0); color: #2a1020; }
+.card .sub { display: flex; justify-content: space-between; gap: 6px; font: 11px var(--mono); color: var(--muted); }
+.panel.saved { display: flex; align-items: center; gap: 8px; padding: 12px 18px; color: var(--ice); }
+.panel.saved svg { fill: var(--sky); }
+#itemExtra:empty { display: none; }
+.wish-box { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.wish-box.due { border-color: rgba(255, 200, 120, .55); }
+.wish-q { font: 400 30px/1.1 var(--script); color: var(--ice); }
+.wear-row { display: flex; gap: 14px; align-items: center; justify-content: space-between; }
+.btn svg { fill: currentColor; }
+.btn[disabled] { opacity: .6; cursor: default; }
+.field.wide2 { grid-column: span 2; }
+.drop .cam { display: none; position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+@media (hover: none) { .drop .cam { display: inline-flex; align-items: center; gap: 6px; } }
+.goes-head { font-size: 14px; color: var(--ice); margin: 4px 0 8px; }
+.goes-head.none { color: #f2c2cf; }
+.goes { display: flex; flex-wrap: wrap; gap: 8px; }
+.thumb { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; }
+.thumb img, .thumb i { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; border: 1px solid var(--line2); display: block; }
+.thumb em { font: normal 11px var(--body); color: var(--muted); max-width: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile.zero b { color: var(--muted); }
+.why .gaps li { border-color: rgba(255, 200, 120, .4); color: #ffe2b8; border-radius: 12px; }
+.w-item { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; margin-top: 7px; font-size: 13.5px; }
+.w-item .thumb { width: 40px; }
+.w-item .thumb img, .w-item .thumb i { width: 40px; height: 40px; border-radius: 10px; }
+.w-item b { font: 12px var(--mono); color: var(--ice); white-space: nowrap; }
 /* ---------- планшет и телефон ---------- */
 @media (max-width: 860px) {
   .constel .cst-view { aspect-ratio: auto; width: auto; height: 380px; margin: 0 -8px; }
@@ -214,13 +244,15 @@ button { cursor: pointer; }
   .logo { font-size: 56px; }
   .toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
   .toolbar .left { flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
-  .seg.small { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .seg.small::-webkit-scrollbar { display: none; }
+  .seg.small { max-width: 100%; flex-wrap: wrap; border-radius: 20px; }
+  .seg.small button { padding: 6px 11px; }
   .code-grid > *, .check-grid > *, .editor > * { min-width: 0; }
   #addBtn { flex: 1 1 100%; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .code-grid, .check-grid, .prof-grid { grid-template-columns: 1fr; }
   .prof-grid > * { min-width: 0; }
+  .wear-row { flex-direction: column; align-items: stretch; }
+  .field.wide2 { grid-column: 1 / -1; }
   .prof-name { font-size: 50px; }
   .prof-motto { font-size: 18px; }
   .ava.big { width: 140px; height: 140px; }

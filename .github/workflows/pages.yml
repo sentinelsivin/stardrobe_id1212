@@ -36,6 +36,7 @@ jobs:
         run: |
           mkdir -p _site
           cp stardrobe.html _site/index.html
+          cp web/* _site/
 
       - uses: actions/configure-pages@v5
 
