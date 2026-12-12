@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мой код вещей</title>
+<style>
+@font-face { font-family: "Sexsmith"; src: url("__FONT__") format("opentype"); font-display: swap; }
+:root {
+  --ink: #0a0a0a; --surface1: #111; --surface2: #181818; --hairline: #242424;
+  --accent: #3171c6; --accent-light: #6c9fe0; --silver: #b8c5d6; --violet: #a78bfa;
+  --bone: #f0ede5; --muted: #8a8a8a; --danger: #ff7b7b; --good: #7fd1a8;
+  --holo: linear-gradient(115deg, var(--bone), var(--silver), var(--accent), var(--violet), var(--bone));
+  --display: "Sexsmith", Georgia, serif;
+  --body: "Golos Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
+  --r-sm: 8px; --r-md: 12px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--ink); color: var(--bone); font: 300 15px/1.45 var(--body); }
+body::after { content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none; background-image: var(--grain, none); opacity: .05; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 2px; }
+
+.floaters { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+.floaters svg { position: absolute; fill: var(--accent); opacity: .22; animation: float var(--t) ease-in-out var(--d) infinite alternate; }
+@keyframes float { from { transform: translateY(0) rotate(0); opacity: .14; } to { transform: translateY(-18px) rotate(8deg); opacity: .3; } }
+
+.wrap { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 22px 28px 60px; }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.brand { display: flex; flex-direction: column; gap: 6px; }
+.logo { font: 400 46px/1.05 var(--display); color: transparent; background: var(--holo) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: holo 14s linear infinite alternate; margin: 0; }
+@keyframes holo { to { background-position: 100% 0; } }
+.deco { display: flex; align-items: center; gap: 7px; color: var(--silver); }
+.deco svg { display: block; fill: currentColor; }
+.readout { font: 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.top-side { display: flex; gap: 8px; align-items: center; }
+
+.seg { display: flex; border: 1px solid var(--hairline); border-radius: var(--r-sm); overflow: hidden; background: rgba(17,17,17,.7); }
+.seg button { flex: 1; min-width: 0; padding: 9px 16px; border: 0; border-left: 1px solid var(--hairline); background: transparent; color: var(--muted); font: 500 14px var(--body); transition: background-color .15s, color .15s; white-space: nowrap; }
+.seg button:first-child { border-left: 0; }
+.seg button:hover { color: var(--bone); }
+.seg button.on { background: rgba(49,113,198,.22); color: var(--bone); }
+.seg.tabs button { padding: 11px 26px; font-size: 15px; }
+.seg.small button { padding: 6px 12px; font-size: 13px; }
+
+.btn { padding: 10px 14px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface2); font: 500 14px/1.25 var(--body); transition: background-color .15s, border-color .15s, transform .1s; }
+.btn:hover { border-color: var(--accent-light); }
+.btn:active { transform: scale(.98); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { background: var(--accent-light); border-color: var(--accent-light); }
+.btn.small { padding: 7px 10px; font-size: 13px; }
+.btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+.label { font: 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.label svg { fill: var(--accent-light); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { padding: 6px 11px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface2); font-size: 13px; font-weight: 400; transition: background-color .15s, border-color .15s; }
+.chips button:hover { border-color: var(--accent-light); }
+.chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chips .add-tag { border-style: dashed; color: var(--muted); background: transparent; }
+.chips input.tag-input { width: 130px; padding: 5px 9px; border: 1px solid var(--accent-light); border-radius: var(--r-sm); background: var(--surface2); font-size: 13px; outline: none; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field input, .field textarea { padding: 9px 11px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface2); color: var(--bone); font: 300 15px var(--body); }
+.field input:focus, .field textarea:focus { border-color: var(--accent-light); outline: none; }
+
+.panel { background: rgba(17,17,17,.82); border: 1px solid var(--hairline); border-radius: var(--r-md); padding: 18px 20px; }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.toolbar .left { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+/* коллекция */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.card { position: relative; padding: 0; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface1); overflow: hidden; text-align: left; transition: border-color .15s, transform .12s; }
+.card:hover { border-color: rgba(255,255,255,.3); transform: translateY(-2px); }
+.card .ph { aspect-ratio: 4/5; background: var(--surface2); display: grid; place-items: center; overflow: hidden; }
+.card .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .ph svg { fill: var(--hairline); }
+.card .meta { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+.card .name { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.dots { display: flex; gap: 3px; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255,255,255,.15); }
+.badge { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 999px; font: 500 11px var(--body); backdrop-filter: blur(6px); }
+.badge.mine { background: rgba(49,113,198,.85); color: #fff; }
+.badge.not { background: rgba(20,20,20,.8); color: var(--muted); border: 1px solid var(--hairline); }
+.empty { padding: 60px 20px; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.empty svg { fill: var(--accent); opacity: .5; }
+.empty b { color: var(--bone); font: 400 26px var(--display); }
+
+/* редактор */
+.drawer-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 20; display: flex; justify-content: flex-end; }
+.drawer { width: min(620px, 100%); height: 100%; overflow-y: auto; background: var(--surface1); border-left: 1px solid var(--hairline); padding: 22px 24px 30px; display: flex; flex-direction: column; gap: 18px; }
+.drawer h2 { margin: 0; font: 400 30px var(--display); color: transparent; background: var(--holo) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: holo 14s linear infinite alternate; }
+.drawer .head { display: flex; justify-content: space-between; align-items: center; }
+.drawer .foot { display: flex; gap: 8px; justify-content: space-between; margin-top: 6px; position: sticky; bottom: -30px; background: var(--surface1); padding: 12px 0 0; }
+.editor { display: flex; flex-direction: column; gap: 18px; }
+.photo-row { display: grid; grid-template-columns: 200px 1fr; gap: 16px; }
+.drop { position: relative; aspect-ratio: 4/5; border: 1px dashed #3a3a3a; border-radius: var(--r-md); background: var(--surface2); display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 13px; overflow: hidden; cursor: pointer; padding: 10px; }
+.drop.over { border-color: var(--accent-light); background: rgba(49,113,198,.1); }
+.drop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; cursor: crosshair; }
+.drop .clear { position: absolute; top: 6px; right: 6px; z-index: 2; padding: 2px 8px; border-radius: 6px; border: 0; background: rgba(0,0,0,.7); color: var(--bone); font-size: 12px; }
+.hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sw { position: relative; width: 38px; height: 38px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); padding: 0; }
+.sw:hover::after { content: "×"; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.55); border-radius: 9px; font-size: 18px; color: #fff; }
+.sw-add { width: 38px; height: 38px; border-radius: 10px; border: 1px dashed #3a3a3a; position: relative; overflow: hidden; display: grid; place-items: center; color: var(--muted); font-size: 20px; }
+.sw-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.colortags { display: flex; flex-wrap: wrap; gap: 5px; }
+.colortags span { font: 11px var(--mono); letter-spacing: .05em; padding: 3px 7px; border-radius: 6px; background: rgba(108,159,224,.12); color: var(--silver); }
+
+/* код */
+.code-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.formula { text-align: center; padding: 28px 20px; margin-bottom: 16px; }
+.formula .f { font: 400 34px/1.25 var(--display); color: transparent; background: var(--holo) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: holo 14s linear infinite alternate; margin: 10px 0 6px; }
+.formula .f.anti { font-size: 22px; background: none; color: var(--muted); animation: none; -webkit-text-fill-color: var(--muted); }
+.panel h3 { margin: 0 0 14px; font: 400 24px var(--display); display: flex; align-items: center; gap: 8px; }
+.panel h3 svg { fill: var(--accent-light); }
+.panel.not h3 svg { fill: var(--muted); }
+.group { margin-bottom: 14px; }
+.group .label { margin-bottom: 7px; }
+.bars { display: flex; flex-direction: column; gap: 5px; }
+.bar { display: grid; grid-template-columns: 130px 1fr 40px; align-items: center; gap: 10px; font-size: 13.5px; }
+.bar .track { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+.bar .track i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--violet)); border-radius: 3px; }
+.panel.not .bar .track i { background: #555; }
+.bar .n { font: 11px var(--mono); color: var(--muted); text-align: right; }
+.palette { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.palette i { width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12); }
+
+/* проверка */
+.check-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.result { position: sticky; top: 16px; text-align: center; }
+.score { font: 400 82px/1 var(--display); margin: 10px 0 4px; color: transparent; background: var(--holo) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: holo 14s linear infinite alternate; }
+.verdict { font: 400 28px var(--display); margin-bottom: 16px; }
+.verdict.ok { color: var(--accent-light); } .verdict.mid { color: var(--silver); } .verdict.no { color: var(--muted); }
+.why { text-align: left; display: flex; flex-direction: column; gap: 12px; }
+.why ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.why li { font-size: 13px; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--hairline); }
+.why .pro li { border-color: rgba(108,159,224,.5); }
+.why .con li { border-color: rgba(255,123,123,.4); color: #e5b3b3; }
+.why .neu li { color: var(--muted); }
+.res-actions { display: flex; gap: 8px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--surface2); border: 1px solid var(--accent-light); padding: 10px 18px; border-radius: 10px; z-index: 60; font-size: 14px; }
+@media (max-width: 860px) { .code-grid, .check-grid { grid-template-columns: 1fr; } .photo-row { grid-template-columns: 1fr; } .result { position: static; } }
+</style>
+</head>
+<body>
+<div class="floaters" id="floaters"></div>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1 class="logo">Мой код вещей</h1>
+      <div class="deco" id="deco"></div>
+      <div class="readout" id="stats"></div>
+    </div>
+    <div class="top-side">
+      <div class="seg tabs" id="tabs">
+        <button data-tab="col" class="on">Коллекция</button>
+        <button data-tab="code">Мой код</button>
+        <button data-tab="check">Проверка</button>
+      </div>
+    </div>
+  </header>
+
+  <section id="tab-col">
+    <div class="toolbar">
+      <div class="left">
+        <div class="seg small" id="fCat"></div>
+        <div class="seg small" id="fVer">
+          <button data-v="" class="on">Все</button><button data-v="mine">Моё</button><button data-v="not">Не моё</button>
+        </div>
+      </div>
+      <div class="left">
+        <button class="btn small" id="exportBtn" title="Сохранить всю коллекцию в файл">Сохранить копию</button>
+        <label class="btn small" title="Загрузить коллекцию из файла">Загрузить копию<input type="file" id="importInp" accept=".json" hidden></label>
+        <button class="btn primary" id="addBtn">+ Добавить вещь</button>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section id="tab-code" hidden>
+    <div class="toolbar"><div class="left"><div class="seg small" id="cCat"></div></div></div>
+    <div id="codeOut"></div>
+  </section>
+
+  <section id="tab-check" hidden>
+    <div class="check-grid">
+      <div class="panel"><div class="editor" id="checkEditor"></div></div>
+      <div class="panel result" id="checkResult"></div>
+    </div>
+  </section>
+</div>
+
+<div class="drawer-bg" id="drawerBg" hidden>
+  <div class="drawer">
+    <div class="head"><h2 id="drawerTitle">Новая вещь</h2><button class="btn small" id="closeDrawer">Закрыть</button></div>
+    <div class="editor" id="itemEditor"></div>
+    <div class="foot">
+      <button class="btn danger" id="delBtn">Удалить</button>
+      <span style="flex:1"></span>
+      <button class="btn primary" id="saveBtn">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- символы и украшения ---------- */
+const SYMBOLS = {
+  star: 'M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6l-6.4 3.5L7 14l-5.3-5 7.2-.9z',
+  sparkle: 'M12 0C12.8 7.6 16.4 11.2 24 12C16.4 12.8 12.8 16.4 12 24C11.2 16.4 7.6 12.8 0 12C7.6 11.2 11.2 7.6 12 0Z',
+  cloud: 'M1 15a5 5 0 1 1 10 0a5 5 0 1 1-10 0ZM6 10a6 6 0 1 1 12 0a6 6 0 1 1-12 0ZM14 15a4.5 5 0 1 1 9 0a4.5 5 0 1 1-9 0ZM6 13h13v7H6Z',
+  moon: 'M10.998 2.050A10 10 0 1 0 21.346 15.556A8 9 0 0 1 10.998 2.050Z',
+  heart: 'M12 22C3 15 1 11 1 7.5C1 4 3.6 2 6.6 2C8.8 2 10.8 3.2 12 5.4C13.2 3.2 15.2 2 17.4 2C20.4 2 23 4 23 7.5C23 11 21 15 12 22Z',
+};
+function sym(name, size) {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="${SYMBOLS[name]}"/></svg>`;
+}
+(function decor() {
+  document.getElementById('deco').innerHTML = [['sparkle',5],['sparkle',11],['cloud',12],['sparkle',7],['star',12],['moon',10]].map(([n,s]) => sym(n,s)).join('');
+  const F = [['sparkle',6,14,26,0,6],['star',86,9,16,2,7.5],['cloud',48,24,28,1.6,7.5],['moon',92,40,22,3,6],['sparkle',3,52,14,1,5],['star',74,66,22,.4,5],['cloud',12,84,22,2.4,6],['sparkle',56,92,18,1.2,6],['heart',30,70,14,2,7]];
+  document.getElementById('floaters').innerHTML = F.map(([n,x,y,s,d,t]) => sym(n,s).replace('<svg', `<svg style="left:${x}%;top:${y}%;--t:${t}s;--d:-${d}s"`)).join('');
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d'); const img = x.createImageData(256, 256);
+  for (let i = 0; i < img.data.length; i += 4) { img.data[i] = img.data[i+1] = img.data[i+2] = Math.random()*255; img.data[i+3] = 255; }
+  x.putImageData(img, 0, 0);
+  document.documentElement.style.setProperty('--grain', `url(${c.toDataURL()})`);
+})();
+
+/* ---------- справочники ---------- */
+const CATS = [['clothes','Одежда'],['scent','Аромат'],['object','Предмет'],['interior','Интерьер'],['other','Другое']];
+const CAT_NAME = Object.fromEntries(CATS);
+const GROUPS = {
+  mat:   { label: 'Материал', for: ['clothes','object','interior','other'], opts: ['дерево','лён','хлопок','шерсть','кашемир','шёлк','кожа','замша','деним','трикотаж','бархат','металл','золото','серебро','керамика','стекло','камень','бумага','пластик','синтетика'] },
+  tex:   { label: 'Фактура', for: ['clothes','object','interior','other'], opts: ['гладкая','шершавая','матовая','блестящая','глянцевая','мягкая','пушистая','рельефная','вязаная','прозрачная','состаренная'] },
+  form:  { label: 'Форма', for: ['clothes','object','interior','other'], opts: ['строгая','плавная','округлая','геометричная','асимметричная','объёмная','облегающая','струящаяся','тонкая','массивная'] },
+  det:   { label: 'Детали', for: ['clothes','object','interior','other'], opts: ['без деталей','принт','мелкий узор','крупный узор','полоска','клетка','логотип','декор','рюши','фурнитура','ручная работа','винтаж'] },
+  notes: { label: 'Ноты', for: ['scent'], opts: ['древесные','цитрусовые','цветочные','пудровые','мускусные','кожаные','пряные','смолистые','амбровые','сладкие','фруктовые','зелёные','водные','травяные','дымные','землистые','чайные'] },
+  sound: { label: 'Звучание', for: ['scent'], opts: ['лёгкий','средний','плотный','тёплый','свежий','чистый','тёмный','сладкий','сухой'] },
+};
+const AUTO_LABEL = { color: 'Цвет', temp: 'Температура цвета', light: 'Светлота', sat: 'Насыщенность' };
+const ALL_LABEL = { ...AUTO_LABEL, ...Object.fromEntries(Object.entries(GROUPS).map(([k,g]) => [k, g.label])) };
+const GROUP_ORDER = ['color','temp','light','sat','mat','tex','form','det','notes','sound'];
+
+/* ---------- цвет ---------- */
+const hex2rgb = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
+const rgb2hex = (r,g,b) => '#' + [r,g,b].map(v => Math.round(v).toString(16).padStart(2,'0')).join('');
+function rgb2hsl(r,g,b) {
+  r/=255; g/=255; b/=255;
+  const mx = Math.max(r,g,b), mn = Math.min(r,g,b), l = (mx+mn)/2; let h = 0, s = 0;
+  if (mx !== mn) { const d = mx-mn; s = l > .5 ? d/(2-mx-mn) : d/(mx+mn);
+    h = mx === r ? (g-b)/d + (g<b?6:0) : mx === g ? (b-r)/d + 2 : (r-g)/d + 4; h *= 60; }
+  return [h, s, l];
+}
+function colorName(hex) {
+  const [h,s,l] = rgb2hsl(...hex2rgb(hex));
+  if (l < .13) return 'чёрный';
+  if (l > .92 && s < .4) return 'белый';
+  if (s < .12 || (s < .2 && l < .3)) return l > .78 ? 'белый' : 'серый';
+  if (h >= 12 && h < 50 && s < .55) return l > .6 ? 'бежевый' : 'коричневый';
+  if (h >= 10 && h < 45 && l < .45) return 'коричневый';
+  if (h < 12 || h >= 345) return l > .72 ? 'розовый' : (l < .3 ? 'бордовый' : 'красный');
+  if (h < 42) return 'оранжевый';
+  if (h < 68) return (s < .45 && l < .5) ? 'оливковый' : 'жёлтый';
+  if (h < 165) return (s < .35 && l < .5) ? 'оливковый' : 'зелёный';
+  if (h < 200) return 'бирюзовый';
+  if (h < 255) return l < .3 ? 'тёмно-синий' : (l > .7 ? 'голубой' : 'синий');
+  if (h < 290) return 'фиолетовый';
+  return 'розовый';
+}
+function colorTraits(hex) {
+  const [h,s,l] = rgb2hsl(...hex2rgb(hex));
+  const temp = s < .12 ? 'нейтральный' : ((h < 75 || h >= 320) ? 'тёплый' : (h >= 160 && h < 290 ? 'холодный' : 'нейтральный'));
+  const light = l < .33 ? 'тёмный' : (l > .7 ? 'светлый' : 'средний');
+  const sat = s < .12 ? null : (s < .4 || l < .2 || l > .88 ? 'приглушённый' : (s > .65 ? 'яркий' : 'умеренный'));
+  return { color: colorName(hex), temp, light, sat };
+}
+function extractColors(img, k = 5) {
+  const c = document.createElement('canvas'); const W = 64, H = Math.max(1, Math.round(64 * img.naturalHeight / img.naturalWidth));
+  c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(img, 0, 0, W, H);
+  const d = x.getImageData(0, 0, W, H).data, px = [];
+  for (let i = 0; i < d.length; i += 4) if (d[i+3] > 200) px.push([d[i], d[i+1], d[i+2]]);
+  if (!px.length) return [];
+  let cents = Array.from({length: k}, (_, i) => px[Math.floor((i + .5) * px.length / k)].slice());
+  let assign = new Array(px.length).fill(0);
+  for (let it = 0; it < 10; it++) {
+    const sums = cents.map(() => [0,0,0,0]);
+    px.forEach((p, i) => { let best = 0, bd = 1e9;
+      cents.forEach((c, j) => { const dd = (p[0]-c[0])**2 + (p[1]-c[1])**2 + (p[2]-c[2])**2; if (dd < bd) { bd = dd; best = j; } });
+      assign[i] = best; const s = sums[best]; s[0]+=p[0]; s[1]+=p[1]; s[2]+=p[2]; s[3]++; });
+    cents = cents.map((c, j) => sums[j][3] ? [sums[j][0]/sums[j][3], sums[j][1]/sums[j][3], sums[j][2]/sums[j][3]] : c);
+  }
+  const counts = cents.map((_, j) => assign.filter(a => a === j).length);
+  const res = cents.map((c, j) => ({ hex: rgb2hex(...c), n: counts[j] })).filter(o => o.n / px.length > .06).sort((a, b) => b.n - a.n);
+  const out = [];
+  res.forEach(o => { const [r,g,b] = hex2rgb(o.hex); if (!out.some(h => { const [r2,g2,b2] = hex2rgb(h); return Math.hypot(r-r2,g-g2,b-b2) < 28; })) out.push(o.hex); });
+  return out.slice(0, 4);
+}
+
+/* ---------- хранение (IndexedDB) ---------- */
+const DB = {
+  db: null,
+  open() { return new Promise((res, rej) => { const r = indexedDB.open('moy-kod-veshchey', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('items', { keyPath: 'id' });
+    r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error); }); },
+  tx(mode) { return this.db.transaction('items', mode).objectStore('items'); },
+  all() { return new Promise(res => { const r = this.tx('readonly').getAll(); r.onsuccess = () => res(r.result); }); },
+  put(it) { return new Promise(res => { const r = this.tx('readwrite').put(it); r.onsuccess = () => res(); }); },
+  del(id) { return new Promise(res => { const r = this.tx('readwrite').delete(id); r.onsuccess = () => res(); }); },
+};
+let ITEMS = [];
+
+/* ---------- признаки вещи ---------- */
+function itemTags(it) {
+  const set = new Set();
+  (it.colors || []).slice(0, 3).forEach(hx => { const t = colorTraits(hx);
+    Object.entries(t).forEach(([g, v]) => v && set.add(`${g}:${v}`)); });
+  Object.entries(it.tags || {}).forEach(([g, arr]) => arr.forEach(v => set.add(`${g}:${v}`)));
+  return [...set];
+}
+function stats(items) {
+  const mine = items.filter(i => i.verdict === 'mine'), not = items.filter(i => i.verdict === 'not');
+  const cnt = {};
+  const add = (list, key) => list.forEach(it => itemTags(it).forEach(t => { (cnt[t] ||= { m: 0, n: 0 })[key]++; }));
+  add(mine, 'm'); add(not, 'n');
+  const M = mine.length, N = not.length;
+  Object.values(cnt).forEach(c => { c.pm = M ? c.m / M : 0; c.pn = N ? c.n / N : 0; c.w = c.pm - c.pn; });
+  return { cnt, M, N, mine, not };
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 2200); }
+
+/* ---------- редактор вещи (общий для добавления и проверки) ---------- */
+function makeEditor(root, state, { onChange = () => {}, withVerdict = true, withName = true } = {}) {
+  function knownOpts(g) {
+    const extra = new Set(); ITEMS.forEach(it => (it.tags?.[g] || []).forEach(v => extra.add(v)));
+    (state.tags[g] || []).forEach(v => extra.add(v));
+    return [...new Set([...GROUPS[g].opts, ...extra])];
+  }
+  function render() {
+    const groups = Object.entries(GROUPS).filter(([, g]) => g.for.includes(state.cat));
+    const traits = [...new Set(state.colors.slice(0, 3).flatMap(hx => Object.values(colorTraits(hx)).filter(Boolean)))];
+    root.innerHTML = `
+      ${withName ? `<label class="field"><span class="label">Название</span><input id="e-name" value="${esc(state.name)}" placeholder="например, льняная рубашка"></label>` : ''}
+      <div class="field"><span class="label">Что это</span><div class="seg small" id="e-cat">${CATS.map(([k, n]) => `<button data-v="${k}" class="${state.cat === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      ${withVerdict ? `<div class="field"><span class="label">Твоё?</span><div class="seg" id="e-ver"><button data-v="mine" class="${state.verdict === 'mine' ? 'on' : ''}">${sym('sparkle', 11)} Моё</button><button data-v="not" class="${state.verdict === 'not' ? 'on' : ''}">Не моё</button></div></div>` : ''}
+      <div class="photo-row">
+        <div class="drop" id="e-drop">${state.photo ? `<img src="${state.photo}" title="Нажми на фото, чтобы взять цвет из этой точки"><button class="clear" id="e-clear">убрать</button>` : `<span>Перетащи фото сюда,<br>вставь Ctrl+V<br>или нажми, чтобы выбрать</span>`}<input type="file" accept="image/*" id="e-file" hidden></div>
+        <div class="field">
+          <span class="label">${sym('sparkle', 9)} Цвета</span>
+          <div class="swatches">${state.colors.map((c, i) => `<button class="sw" data-i="${i}" style="background:${c}" title="${colorName(c)} — нажми, чтобы убрать"></button>`).join('')}
+            <label class="sw-add" title="Добавить цвет вручную">+<input type="color" id="e-color" value="#c8b59a"></label></div>
+          <div class="hint">Цвета берутся с фото сами. Лишние (например, фон) убирай нажатием. Чтобы добавить нужный, нажми на это место на фото. Первые три цвета считаются главными.</div>
+          ${traits.length ? `<div class="colortags">${traits.map(t => `<span>${t}</span>`).join('')}</div>` : ''}
+        </div>
+      </div>
+      ${groups.map(([g, def]) => `<div class="field"><span class="label">${def.label}</span><div class="chips" data-g="${g}">${knownOpts(g).map(o => `<button data-v="${esc(o)}" class="${(state.tags[g] || []).includes(o) ? 'on' : ''}">${esc(o)}</button>`).join('')}<button class="add-tag" data-add="${g}">+ своё</button></div></div>`).join('')}
+      ${withName ? `<label class="field"><span class="label">Заметка</span><textarea id="e-note" rows="2" placeholder="где видела, чем зацепило">${esc(state.note)}</textarea></label>` : ''}`;
+    bind();
+  }
+  function setPhoto(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const fr = new FileReader();
+    fr.onload = () => { const im = new Image(); im.onload = () => {
+      const max = 700, sc = Math.min(1, max / Math.max(im.width, im.height));
+      const c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      state.photo = c.toDataURL('image/jpeg', .82);
+      state.colors = extractColors(im);
+      render(); onChange();
+    }; im.src = fr.result; };
+    fr.readAsDataURL(file);
+  }
+  state._setPhoto = setPhoto;
+  function bind() {
+    const $ = s => root.querySelector(s);
+    $('#e-name')?.addEventListener('input', e => { state.name = e.target.value; });
+    $('#e-note')?.addEventListener('input', e => { state.note = e.target.value; });
+    $('#e-cat').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.cat = b.dataset.v; render(); onChange(); };
+    $('#e-ver')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.verdict = b.dataset.v; render(); onChange(); });
+    const drop = $('#e-drop'), file = $('#e-file');
+    drop.onclick = e => {
+      if (e.target.id === 'e-clear') { state.photo = null; render(); onChange(); return; }
+      if (e.target.tagName === 'IMG') {
+        const r = e.target.getBoundingClientRect(), im = e.target;
+        const sc = Math.max(r.width / im.naturalWidth, r.height / im.naturalHeight);
+        const ox = (r.width - im.naturalWidth * sc) / 2, oy = (r.height - im.naturalHeight * sc) / 2;
+        const px = Math.floor((e.clientX - r.left - ox) / sc), py = Math.floor((e.clientY - r.top - oy) / sc);
+        const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+        const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+        const d = x.getImageData(Math.max(0, px - 2), Math.max(0, py - 2), 5, 5).data; let r0 = 0, g0 = 0, b0 = 0, n = 0;
+        for (let i = 0; i < d.length; i += 4) { r0 += d[i]; g0 += d[i+1]; b0 += d[i+2]; n++; }
+        state.colors.push(rgb2hex(r0/n, g0/n, b0/n)); render(); onChange(); return;
+      }
+      if (e.target === file) return;
+      file.click();
+    };
+    file.onchange = () => setPhoto(file.files[0]);
+    drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+    drop.ondragleave = () => drop.classList.remove('over');
+    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); setPhoto(e.dataTransfer.files[0]); };
+    root.querySelectorAll('.sw').forEach(b => b.onclick = () => { state.colors.splice(+b.dataset.i, 1); render(); onChange(); });
+    $('#e-color').onchange = e => { state.colors.push(e.target.value); render(); onChange(); };
+    root.querySelectorAll('.chips[data-g]').forEach(ch => ch.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return; const g = ch.dataset.g;
+      if (b.dataset.add) {
+        const inp = document.createElement('input'); inp.className = 'tag-input'; inp.placeholder = 'своё слово'; b.replaceWith(inp); inp.focus();
+        const done = () => { const v = inp.value.trim().toLowerCase(); if (v) { (state.tags[g] ||= []); if (!state.tags[g].includes(v)) state.tags[g].push(v); } render(); onChange(); };
+        inp.onkeydown = ev => { if (ev.key === 'Enter') done(); if (ev.key === 'Escape') render(); };
+        inp.onblur = done; return;
+      }
+      const v = b.dataset.v, arr = (state.tags[g] ||= []);
+      arr.includes(v) ? arr.splice(arr.indexOf(v), 1) : arr.push(v);
+      b.classList.toggle('on'); onChange();
+    });
+  }
+  render();
+  return { render };
+}
+const blank = () => ({ id: null, name: '', cat: 'clothes', verdict: 'mine', photo: null, colors: [], tags: {}, note: '' });
+function cleanTags(st) {
+  const out = {}; Object.entries(GROUPS).forEach(([g, def]) => { if (def.for.includes(st.cat) && st.tags[g]?.length) out[g] = [...st.tags[g]]; }); return out;
+}
+
+/* ---------- вкладки ---------- */
+let tab = 'col', fCat = '', fVer = '', cCat = '';
+document.getElementById('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['col','code','check'].forEach(t => document.getElementById('tab-' + t).hidden = t !== tab);
+  renderAll(); };
+function catSeg(el, cur, cb) {
+  el.innerHTML = [['', 'Всё'], ...CATS].map(([k, n]) => `<button data-v="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (b) cb(b.dataset.v); };
+}
+document.getElementById('fVer').onclick = e => { const b = e.target.closest('button'); if (!b) return; fVer = b.dataset.v;
+  document.querySelectorAll('#fVer button').forEach(x => x.classList.toggle('on', x === b)); renderGrid(); };
+
+/* ---------- коллекция ---------- */
+function renderGrid() {
+  catSeg(document.getElementById('fCat'), fCat, v => { fCat = v; renderGrid(); });
+  const list = ITEMS.filter(i => (!fCat || i.cat === fCat) && (!fVer || i.verdict === fVer)).sort((a, b) => b.created - a.created);
+  const g = document.getElementById('grid');
+  if (!ITEMS.length) { g.innerHTML = `<div class="empty" style="grid-column:1/-1">${sym('sparkle', 40)}<b>Здесь соберётся твой код</b><div>Добавь вещи, которые тебя окружают или попадаются на глаза: одежду, ароматы, предметы, интерьер.<br>Отмечай каждую как «моё» или «не моё». Чем больше вещей, тем точнее код.</div><button class="btn primary" onclick="openItem()">+ Добавить первую вещь</button></div>`; return; }
+  if (!list.length) { g.innerHTML = `<div class="empty" style="grid-column:1/-1">Под этот фильтр ничего нет</div>`; return; }
+  g.innerHTML = list.map(it => `<button class="card" data-id="${it.id}">
+    <span class="badge ${it.verdict}">${it.verdict === 'mine' ? 'моё' : 'не моё'}</span>
+    <div class="ph">${it.photo ? `<img src="${it.photo}" alt="">` : sym(it.cat === 'scent' ? 'cloud' : 'star', 54)}</div>
+    <div class="meta"><div class="name">${esc(it.name) || '<span style="color:var(--muted)">без названия</span>'}</div>
+    <div class="row"><span class="readout">${CAT_NAME[it.cat]}</span><span class="dots">${(it.colors || []).slice(0, 4).map(c => `<i style="background:${c}"></i>`).join('')}</span></div></div></button>`).join('');
+  g.querySelectorAll('.card').forEach(c => c.onclick = () => openItem(ITEMS.find(i => i.id === c.dataset.id)));
+}
+function renderStats() {
+  const m = ITEMS.filter(i => i.verdict === 'mine').length;
+  document.getElementById('stats').textContent = `моё ${m} · не моё ${ITEMS.length - m}`;
+}
+
+/* ---------- окно вещи ---------- */
+let edState = null;
+function openItem(it) {
+  edState = it ? JSON.parse(JSON.stringify(it)) : blank();
+  document.getElementById('drawerTitle').textContent = it ? 'Вещь' : 'Новая вещь';
+  document.getElementById('delBtn').hidden = !it;
+  makeEditor(document.getElementById('itemEditor'), edState);
+  document.getElementById('drawerBg').hidden = false;
+}
+window.openItem = openItem;
+const closeDrawer = () => { document.getElementById('drawerBg').hidden = true; edState = null; };
+document.getElementById('closeDrawer').onclick = closeDrawer;
+document.getElementById('drawerBg').onmousedown = e => { if (e.target.id === 'drawerBg') closeDrawer(); };
+document.getElementById('addBtn').onclick = () => openItem();
+document.getElementById('saveBtn').onclick = async () => {
+  const s = edState; const it = { id: s.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), name: s.name.trim(), cat: s.cat, verdict: s.verdict, photo: s.photo, colors: s.colors, tags: cleanTags(s), note: s.note || '', created: s.created || Date.now() };
+  await DB.put(it); const i = ITEMS.findIndex(x => x.id === it.id); i >= 0 ? ITEMS[i] = it : ITEMS.push(it);
+  closeDrawer(); renderAll(); toast('Сохранено');
+};
+document.getElementById('delBtn').onclick = async () => {
+  if (!confirm('Удалить эту вещь из коллекции?')) return;
+  await DB.del(edState.id); ITEMS = ITEMS.filter(i => i.id !== edState.id); closeDrawer(); renderAll();
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('drawerBg').hidden) closeDrawer(); });
+document.addEventListener('paste', e => {
+  const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/')); if (!f) return;
+  if (edState) edState._setPhoto(f); else if (tab === 'check') checkState._setPhoto(f);
+});
+
+/* ---------- мой код ---------- */
+function renderCode() {
+  catSeg(document.getElementById('cCat'), cCat, v => { cCat = v; renderCode(); });
+  const items = ITEMS.filter(i => !cCat || i.cat === cCat);
+  const S = stats(items), out = document.getElementById('codeOut');
+  if (S.M < 2) { out.innerHTML = `<div class="panel empty">${sym('moon', 40)}<b>Пока мало данных</b><div>Нужно хотя бы 2–3 вещи с пометкой «моё»${cCat ? ' в этой категории' : ''}. Сейчас: ${S.M}.<br>Для точного кода лучше 10 и больше, и обязательно несколько «не моих»: по ним видно, что тебе не подходит.</div></div>`; return; }
+  const minM = S.M >= 6 ? 2 : 1, minN = S.N >= 6 ? 2 : 1;
+  const yes = Object.entries(S.cnt).filter(([, c]) => c.m >= minM && c.pm >= .25 && c.w >= .15).sort((a, b) => b[1].w - a[1].w || b[1].pm - a[1].pm);
+  const no = Object.entries(S.cnt).filter(([, c]) => c.n >= minN && c.pn >= .25 && -c.w >= .15).sort((a, b) => a[1].w - b[1].w || b[1].pn - a[1].pn);
+  const val = k => k.split(':').slice(1).join(':');
+  const grp = list => { const by = {}; list.forEach(([k, c]) => (by[k.split(':')[0]] ||= []).push([k, c])); return GROUP_ORDER.filter(g => by[g]).map(g => [g, by[g]]); };
+  const bars = (list, key) => grp(list).map(([g, arr]) => `<div class="group"><div class="label">${ALL_LABEL[g]}</div><div class="bars">${arr.map(([k, c]) => `<div class="bar"><span>${esc(val(k))}</span><span class="track"><i style="width:${Math.round(c[key] * 100)}%"></i></span><span class="n">${Math.round(c[key] * 100)}%</span></div>`).join('')}</div></div>`).join('');
+  const palette = list => { const cols = []; list.forEach(it => (it.colors || []).slice(0, 3).forEach(h => { const [r,g,b] = hex2rgb(h); if (!cols.some(x => { const [r2,g2,b2] = hex2rgb(x); return Math.hypot(r-r2,g-g2,b-b2) < 30; })) cols.push(h); }));
+    return cols.sort((a, b) => rgb2hsl(...hex2rgb(a))[0] - rgb2hsl(...hex2rgb(b))[0]).map(c => `<i style="background:${c}" title="${colorName(c)}"></i>`).join(''); };
+  const pick = (list, n) => { const seen = new Set(), res = []; list.forEach(([k]) => { const g = k.split(':')[0]; if (res.length < n && !seen.has(g)) { seen.add(g); res.push(val(k)); } });
+    list.forEach(([k]) => { if (res.length < n && !res.includes(val(k))) res.push(val(k)); }); return res; };
+  const f = pick(yes, 5), af = pick(no, 4);
+  out.innerHTML = `
+    <div class="panel formula"><div class="label" style="justify-content:center">${sym('sparkle', 10)} твоя формула ${sym('sparkle', 10)}</div>
+      <div class="f">${f.length ? f.map(esc).join(' · ') : 'пока не видно закономерностей'}</div>
+      ${af.length ? `<div class="f anti">не твоё: ${af.map(esc).join(' · ')}</div>` : ''}
+      <div class="readout" style="margin-top:10px">по ${S.M} моим и ${S.N} не моим вещам${S.M + S.N < 10 ? ' · добавь ещё, чтобы код стал точнее' : ''}</div></div>
+    <div id="constel"></div>
+    <div class="code-grid">
+      <div class="panel"><h3>${sym('star', 18)} Твоё</h3>
+        <div class="label" style="margin-bottom:8px">Твоя палитра</div><div class="palette">${palette(S.mine)}</div>
+        ${yes.length ? bars(yes, 'pm') : '<div class="hint">Пока нет признаков, которые явно повторяются в твоих вещах.</div>'}
+        <div class="hint">Процент: в какой доле твоих вещей есть этот признак.</div></div>
+      <div class="panel not"><h3>${sym('cloud', 18)} Не твоё</h3>
+        ${S.N ? `<div class="label" style="margin-bottom:8px">Палитра «не моего»</div><div class="palette">${palette(S.not)}</div>` : ''}
+        ${no.length ? bars(no, 'pn') : `<div class="hint">${S.N ? 'Пока нет признаков, которые явно повторяются в чужих вещах.' : 'Добавь вещи с пометкой «не моё»: так станет видно, чего избегать.'}</div>`}
+        ${S.N ? '<div class="hint">Процент: в какой доле не твоих вещей есть этот признак.</div>' : ''}</div>
+    </div>`;
+  if (window.renderConstellation && yes.length) window.renderConstellation(document.getElementById('constel'), S, yes, no);
+}
+
+/* ---------- проверка ---------- */
+let checkState = blank(); checkState.verdict = null;
+let checkEditorInited = false;
+function renderCheck() {
+  if (!checkEditorInited) { makeEditor(document.getElementById('checkEditor'), checkState, { withVerdict: false, withName: true, onChange: renderVerdict }); checkEditorInited = true; }
+  renderVerdict();
+}
+function renderVerdict() {
+  const el = document.getElementById('checkResult');
+  const pool = ITEMS.filter(i => i.cat === checkState.cat);
+  const S = stats(pool.length >= 3 ? pool : ITEMS);
+  const tags = itemTags({ colors: checkState.colors, tags: cleanTags(checkState) });
+  if (S.M < 2) { el.innerHTML = `<div class="empty">${sym('moon', 36)}<b>Не с чем сравнить</b><div>Сначала добавь в коллекцию хотя бы несколько вещей с пометками «моё» и «не моё».</div></div>`; return; }
+  if (!tags.length) { el.innerHTML = `<div class="empty">${sym('sparkle', 36)}<b>Опиши вещь</b><div>Добавь фото или цвета и отметь свойства слева. Результат появится здесь сразу.</div></div>`; return; }
+  const val = k => k.split(':').slice(1).join(':');
+  const pro = [], con = [], neu = []; let sum = 0, n = 0;
+  tags.forEach(t => { const c = S.cnt[t];
+    if (!c) { neu.push(val(t)); return; }
+    sum += c.w; n++;
+    if (c.w >= .1) pro.push(val(t)); else if (c.w <= -.1) con.push(val(t)); else neu.push(val(t)); });
+  if (!n) { el.innerHTML = `<div class="empty">${sym('cloud', 36)}<b>Что-то новое</b><div>Таких признаков ещё нет в твоей коллекции, сравнить не с чем.</div></div>`; return; }
+  const score = Math.max(0, Math.min(100, Math.round(50 + 50 * (sum / n) * 1.6)));
+  const [cls, word] = score >= 65 ? ['ok', 'Моё'] : score >= 42 ? ['mid', 'Частично моё'] : ['no', 'Не моё'];
+  const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
+  el.innerHTML = `<div class="label" style="justify-content:center">${sym('sparkle', 10)} совпадение с твоим кодом</div>
+    <div class="score">${score}%</div><div class="verdict ${cls}">${word}</div>
+    <div class="why">
+      ${pro.length ? `<div class="pro"><div class="label">Совпадает с твоим</div><ul>${li(pro)}</ul></div>` : ''}
+      ${con.length ? `<div class="con"><div class="label">Похоже на «не твоё»</div><ul>${li(con)}</ul></div>` : ''}
+      ${neu.length ? `<div class="neu"><div class="label">Нейтрально или ещё не встречалось</div><ul>${li(neu)}</ul></div>` : ''}
+    </div>
+    <div class="readout" style="margin-top:14px">сравнение с ${pool.length >= 3 ? 'категорией «' + CAT_NAME[checkState.cat] + '»' : 'всей коллекцией'}</div>
+    <div class="res-actions"><button class="btn small" id="toMine">В коллекцию как «моё»</button><button class="btn small" id="toNot">Как «не моё»</button><button class="btn small" id="resetCheck">Очистить</button></div>`;
+  const save = async v => { const s = checkState; const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: s.name.trim(), cat: s.cat, verdict: v, photo: s.photo, colors: s.colors, tags: cleanTags(s), note: '', created: Date.now() };
+    await DB.put(it); ITEMS.push(it); renderStats(); toast('Добавлено в коллекцию'); };
+  document.getElementById('toMine').onclick = () => save('mine');
+  document.getElementById('toNot').onclick = () => save('not');
+  document.getElementById('resetCheck').onclick = () => { checkState = blank(); checkState.verdict = null; checkEditorInited = false; renderCheck(); };
+}
+
+/* ---------- копия ---------- */
+document.getElementById('exportBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify({ app: 'moy-kod-veshchey', v: 1, items: ITEMS })], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `мой-код-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+};
+document.getElementById('importInp').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const data = JSON.parse(await f.text()); const list = data.items || [];
+    for (const it of list) { await DB.put(it); const i = ITEMS.findIndex(x => x.id === it.id); i >= 0 ? ITEMS[i] = it : ITEMS.push(it); }
+    renderAll(); toast(`Загружено вещей: ${list.length}`);
+  } catch { toast('Не получилось прочитать файл'); }
+  e.target.value = '';
+};
+
+function renderAll() { renderStats(); if (tab === 'col') renderGrid(); if (tab === 'code') renderCode(); if (tab === 'check') renderCheck(); }
+DB.open().then(DB.all.bind(DB)).then(list => { ITEMS = list; renderAll(); }).catch(() => {
+  // база браузера недоступна: работаем в памяти, данные живут до закрытия вкладки
+  const mem = new Map();
+  Object.assign(DB, { all: async () => [...mem.values()], put: async it => { mem.set(it.id, it); }, del: async id => { mem.delete(id); } });
+  renderAll(); toast('Браузер не даёт сохранять данные: всё пропадёт при закрытии. Сохраняй копию в файл.');
+});
+</script>
+</body>
+</html>
